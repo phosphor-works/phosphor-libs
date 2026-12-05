@@ -50,7 +50,7 @@ directly. The daemon decides *where*, and the plugin applies *how*.
 | `IDragHandler` | Callback interface for drag start, move, end and policy change |
 | `IGeometryHandler` | Callback interface for geometry apply, batch operations, raise and activate |
 | `ILifecycleHandler` | Callback interface for window open, close, activate and float change |
-| `BorderState` + `TilingStateHelpers` | Border-state value type for each screen, and pure helper functions |
+| `TilingStateHelpers` | Pure helper functions over the per-window tiling state maps of a plugin |
 | `FloatingCache` | Compositor-side copy of the float state of the daemon |
 | `ZoneCache` | Compositor-side copy of the window-to-zone assignments |
 | `DecorationManager` | Single owner of the server-side title-bar state (acquire, release, restore of the prior state) |

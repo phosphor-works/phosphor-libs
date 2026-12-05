@@ -39,6 +39,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - No library, test, document or comment names an app of the suite. `tools/check-app-names.py`, which the CI runs,
   fails on an app name. The release history of this file is the only exception.
 
+### Removed
+
+- phosphor-compositor: `BorderState` and the `TilingStateHelpers` functions over it (`isTiledWindow`,
+  `screenForTiledWindow`, `addTiledOnScreen`, `removeTiledOnScreen`, `removeFromOtherScreens`, `removeFromAllScreens`
+  and `tiledOnScreen`) are removed. `cleanupClosedWindowState()` takes no `BorderState`. A plugin keeps the record of
+  which windows a placement mode holds itself.
+
 ### Fixed
 
 - phosphor-control: `AboutPageShell` no longer logs "Cannot specify left, right, and horizontalCenter anchors" when
