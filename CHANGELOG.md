@@ -22,6 +22,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
   of a `Page`. `ModuleHost` indexes each row on the target page, at `<module>:<anchor>`, while the extension is
   active.
 
+### Changed
+
+- phosphor-shaders: `drawLegSeed()` moves from phosphor-animation to `<PhosphorShaders/BaseUniforms.h>`, beside
+  `clampLegSeed()` and the `iLegSeed` member that it fills. A host that does not link phosphor-animation can now
+  draw a seed, for a leg or for an event that it gives with its age. `AnimationShaderContract::drawLegSeed` names
+  the same function, so the code that calls it does not change.
+
 ### Fixed
 
 - phosphor-control: `AboutPageShell` no longer logs "Cannot specify left, right, and horizontalCenter anchors" when

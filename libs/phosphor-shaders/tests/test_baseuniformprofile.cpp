@@ -5,6 +5,7 @@
 #include <PhosphorShaders/BaseUniforms.h>
 #include <PhosphorShaders/IUboProfile.h>
 
+#include <QRandomGenerator>
 #include <QtTest/QtTest>
 
 #include <cstddef> // offsetof, for the golden slots' iDate exclusion
@@ -207,6 +208,26 @@ private Q_SLOTS:
         // Below the top float, the value is the plain cast.
         QCOMPARE(clampLegSeed(double(kLegSeedMax) - 1e-9), static_cast<float>(double(kLegSeedMax) - 1e-9));
         QVERIFY(clampLegSeed(double(kLegSeedMax) - 1e-9) < 1.0f);
+    }
+
+    /// drawLegSeed() takes its value from the generator and holds it in [0, 1).
+    /// Two generators with one seed give the same values, so the draw has no
+    /// state of its own, and consecutive draws differ, so a host that draws at
+    /// each leg start gets a new value.
+    void draw_leg_seed_is_half_open_and_follows_the_generator()
+    {
+        QRandomGenerator a(115);
+        QRandomGenerator b(115);
+        float previous = -1.0f;
+        for (int i = 0; i < 256; ++i) {
+            const float seed = drawLegSeed(a);
+            QVERIFY2(seed >= 0.0f && seed < 1.0f, qPrintable(QString::number(double(seed))));
+            QCOMPARE(drawLegSeed(b), seed);
+            QVERIFY(seed != previous);
+            previous = seed;
+        }
+        const float global = drawLegSeed();
+        QVERIFY(global >= 0.0f && global < 1.0f);
     }
 
     void leg_seed_lands_at_offset_664()
