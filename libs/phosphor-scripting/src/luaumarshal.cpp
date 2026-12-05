@@ -218,6 +218,17 @@ QVariant convert(lua_State* L, int idx, int depth, Walk& walk)
         }
         return QVariant(QString::fromUtf8(s, static_cast<qsizetype>(len)));
     }
+    case LUA_TBUFFER: {
+        // Bytes, not text: every byte stays, as pushVariant() gives a
+        // QByteArray to a script. The bytes count toward MaxBytes as a
+        // string's do.
+        size_t len = 0;
+        const void* data = lua_tobuffer(L, abs, &len);
+        if (!admitBytes(walk, len)) {
+            return QVariant();
+        }
+        return QVariant(QByteArray(static_cast<const char*>(data), static_cast<qsizetype>(len)));
+    }
     case LUA_TTABLE: {
         const void* table = lua_topointer(L, abs);
         if (walk.path.contains(table)) {

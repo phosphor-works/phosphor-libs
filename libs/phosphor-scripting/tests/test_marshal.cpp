@@ -52,6 +52,58 @@ return { len = function(t) return buffer.len(t.data.bytes) end }
         QCOMPARE(out.status, LuauEngine::CallStatus::Ok);
         QCOMPARE(out.result.toLongLong(), 70000);
     }
+
+    void aBufferBecomesBytesWithEveryByte()
+    {
+        LuauEngine engine;
+        QVERIFY(engine.init());
+        engine.sandbox();
+        QString error;
+        const int module = engine.loadModule(QStringLiteral("buffers"), R"(
+local function bytes(...)
+    local b = buffer.create(select("#", ...))
+    for i, v in { ... } do
+        buffer.writeu8(b, i - 1, v)
+    end
+    return b
+end
+return {
+    one = function() return bytes(0, 255, 128, 65) end,
+    empty = function() return buffer.create(0) end,
+    nested = function() return { writes = { { data = bytes(1, 2) } } } end,
+    -- One buffer of 1 MiB, 65 times: past the 64 MiB that one result copies.
+    many = function()
+        local b = buffer.create(1024 * 1024)
+        local out = {}
+        for i = 1, 65 do
+            out[i] = b
+        end
+        return out
+    end,
+}
+)",
+                                             &error);
+        QVERIFY2(module >= 0, qPrintable(error));
+        // A NUL and bytes that are not UTF-8 stay as they are.
+        auto out = engine.callModule(module, QStringLiteral("one"), {}, 0);
+        QCOMPARE(out.status, LuauEngine::CallStatus::Ok);
+        QCOMPARE(out.result.typeId(), QMetaType::QByteArray);
+        QCOMPARE(out.result.toByteArray(), QByteArray("\x00\xff\x80\x41", 4));
+        // An empty buffer is an empty array, not nil.
+        out = engine.callModule(module, QStringLiteral("empty"), {}, 0);
+        QCOMPARE(out.status, LuauEngine::CallStatus::Ok);
+        QCOMPARE(out.result.typeId(), QMetaType::QByteArray);
+        QVERIFY(out.result.toByteArray().isEmpty());
+        // Inside tables too.
+        out = engine.callModule(module, QStringLiteral("nested"), {}, 0);
+        QCOMPARE(out.status, LuauEngine::CallStatus::Ok);
+        const QVariant data =
+            out.result.toMap().value(QStringLiteral("writes")).toList().value(0).toMap().value(QStringLiteral("data"));
+        QCOMPARE(data.toByteArray(), QByteArray("\x01\x02", 2));
+        // The bytes of buffers count toward the bytes that one result copies.
+        out = engine.callModule(module, QStringLiteral("many"), {}, 0);
+        QCOMPARE(out.status, LuauEngine::CallStatus::Error);
+    }
 };
 
 QTEST_GUILESS_MAIN(TestMarshal)
