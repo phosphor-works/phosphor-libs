@@ -3,7 +3,7 @@
 #
 # PhosphorCompositor — Compositor-plugin SDK for Phosphor.
 #
-# Provides the ICompositorBridge interface, shared types (TilingState,
+# Provides the ICompositorBridge interface, shared types (TilingStateHelpers,
 # FloatingCache, ZoneCache, DecorationManager/DecorationDefaults), trigger
 # parsing, and snap-assist candidate filtering. Compositor plugins
 # implement ICompositorBridge and talk to the Phosphor daemon over D-Bus.
