@@ -127,6 +127,7 @@ set(phosphorshaders_camelcase_HDRS
 
 set(phosphorshaders_SRCS
     src/baseuniformprofile.cpp
+    src/legseed.cpp
     src/pixelunits.cpp
     src/shaderentrypoint.cpp
     src/shaderincluderesolver.cpp

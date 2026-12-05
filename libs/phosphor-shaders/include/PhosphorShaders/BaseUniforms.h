@@ -3,7 +3,11 @@
 
 #pragma once
 
+#include <PhosphorShaders/phosphorshaders_export.h>
+
 #include <cstddef>
+
+class QRandomGenerator;
 
 namespace PhosphorShaders {
 
@@ -200,6 +204,19 @@ static_assert(clampLegSeed(0.25) == 0.25f);
 static_assert(clampLegSeed(1.0) == kLegSeedMax);
 static_assert(clampLegSeed(-1.0) == 0.0f);
 static_assert(kLegSeedMax < 1.0f);
+
+/// A new `iLegSeed` value from @p generator, uniform in [0, 1) at float
+/// precision. clampLegSeed() holds the range, because a double just below 1
+/// rounds up to 1.0f when it is cast to float.
+///
+/// Any random value of a shader contract that follows the iLegSeed rule comes
+/// from this function: a seed of a leg, or of an event that a host gives with
+/// its age. The rule for when to draw is in AnimationShaderContract::kILegSeed.
+PHOSPHORSHADERS_EXPORT float drawLegSeed(QRandomGenerator& generator);
+
+/// A new `iLegSeed` value from `QRandomGenerator::global()`. Every host draws
+/// with this function, so every host uses one generator and one range.
+PHOSPHORSHADERS_EXPORT float drawLegSeed();
 
 /// UBO region offsets and sizes for partial updates (reduces GPU bandwidth).
 namespace UboRegions {
