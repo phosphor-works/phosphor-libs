@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <limits>
+#include <vector>
 
 using namespace PhosphorPointerShaders;
 
@@ -53,6 +54,8 @@ private Q_SLOTS:
     void testDamageRectCoversTrailInflatedByReach();
     void testDamageRectIsEmptyWhenNotLive();
     void testPressAndReleaseAreReportedSeparately();
+    void testEachPressAndReleaseHasItsOwnSeed();
+    void testASeedGeneratorGivesTheSameSeedsOnEachRun();
     void testResetClearsEverything();
     void testTrailWindowChangeMidStreamRespacesTheRing();
     void testTrailWindowEdgeValuesFallBackToTheFloor();
@@ -669,6 +672,71 @@ void TestPointerHistory::testPressAndReleaseAreReportedSeparately()
     QCOMPARE(state.releaseSecondsSince, 0.0);
     // Nothing is held any more, so the pressed-button mask is clear.
     QCOMPARE(state.buttons, 0);
+}
+
+void TestPointerHistory::testEachPressAndReleaseHasItsOwnSeed()
+{
+    // A pack that offsets its hash by the seed gets a new pattern for each
+    // click, also at the same pixel, and the same pattern for the whole life
+    // of one click.
+    PointerHistory history;
+    QCOMPARE(history.frameState(0, 1.0).pressSeed, 0.0f);
+    QCOMPARE(history.frameState(0, 1.0).releaseSeed, 0.0f);
+    history.noteButtons(Qt::LeftButton, Qt::NoButton, QPointF(10.0, 20.0), 0);
+    const float press = history.frameState(0, 1.0).pressSeed;
+    QVERIFY(press >= 0.0f && press < 1.0f);
+    QCOMPARE(history.frameState(0, 1.0).releaseSeed, 0.0f);
+    // Motion and later frames keep the seed of the press.
+    history.notePointer(QPointF(15.0, 20.0), 50);
+    QCOMPARE(history.frameState(400, 1.0).pressSeed, press);
+    history.noteButtons(Qt::NoButton, Qt::LeftButton, QPointF(10.0, 20.0), 500);
+    const float release = history.frameState(500, 1.0).releaseSeed;
+    QVERIFY(release >= 0.0f && release < 1.0f);
+    QCOMPARE(history.frameState(600, 1.0).pressSeed, press);
+    // Clicks at the same pixel are new events: new seeds. Two equal draws in
+    // a row have a chance of about 2^-24 each.
+    float previous = press;
+    for (int i = 0; i < 4; ++i) {
+        const qint64 at = 1000 + 100 * i;
+        history.noteButtons(Qt::LeftButton, Qt::NoButton, QPointF(10.0, 20.0), at);
+        const float next = history.frameState(at, 1.0).pressSeed;
+        QVERIFY(next >= 0.0f && next < 1.0f);
+        QVERIFY(next != previous);
+        previous = next;
+        history.noteButtons(Qt::NoButton, Qt::LeftButton, QPointF(10.0, 20.0), at + 50);
+    }
+    history.reset();
+    QCOMPARE(history.frameState(5000, 1.0).pressSeed, 0.0f);
+    QCOMPARE(history.frameState(5000, 1.0).releaseSeed, 0.0f);
+}
+
+void TestPointerHistory::testASeedGeneratorGivesTheSameSeedsOnEachRun()
+{
+    // Two histories with one generator seed see the same clicks: the same
+    // seeds, each click still its own, also after a reset.
+    auto run = [](PointerHistory& history) {
+        std::vector<float> seeds;
+        history.setSeedGenerator(115);
+        for (int i = 0; i < 3; ++i) {
+            if (i == 2)
+                history.reset();
+            const qint64 at = 100 * i;
+            history.noteButtons(Qt::LeftButton, Qt::NoButton, QPointF(5.0, 5.0), at);
+            history.noteButtons(Qt::NoButton, Qt::LeftButton, QPointF(5.0, 5.0), at + 50);
+            const PointerFrameState state = history.frameState(at + 50, 1.0);
+            seeds.push_back(state.pressSeed);
+            seeds.push_back(state.releaseSeed);
+        }
+        return seeds;
+    };
+    PointerHistory a;
+    PointerHistory b;
+    const std::vector<float> first = run(a);
+    QCOMPARE(run(b), first);
+    for (std::size_t i = 1; i < first.size(); ++i) {
+        QVERIFY(first[i] >= 0.0f && first[i] < 1.0f);
+        QVERIFY(first[i] != first[i - 1]);
+    }
 }
 
 void TestPointerHistory::testResetClearsEverything()

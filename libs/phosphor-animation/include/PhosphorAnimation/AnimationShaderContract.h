@@ -3,12 +3,10 @@
 
 #pragma once
 
-#include <PhosphorAnimation/phosphoranimation_export.h>
+#include <PhosphorShaders/BaseUniforms.h>
 #include <PhosphorShaders/CustomParamsKey.h>
 
 #include <QString>
-
-class QRandomGenerator;
 
 namespace PhosphorAnimationShaders {
 
@@ -323,14 +321,9 @@ inline constexpr const char* kIIsReversed = "iIsReversed";
 /// does not read it.
 inline constexpr const char* kILegSeed = "iLegSeed";
 
-/// A new `iLegSeed` value from @p generator, uniform in [0, 1) at float
-/// precision. `PhosphorShaders::clampLegSeed` holds the range, because a
-/// double just below 1 rounds up to 1.0f when it is cast to float.
-PHOSPHORANIMATION_EXPORT float drawLegSeed(QRandomGenerator& generator);
-
-/// A new `iLegSeed` value from `QRandomGenerator::global()`. Every host draws
-/// with this function, so every host uses one generator and one range.
-PHOSPHORANIMATION_EXPORT float drawLegSeed();
+/// The draw of a new `iLegSeed` value. It is in phosphor-shaders, beside the
+/// uniform that it fills, so that a host without phosphor-animation can draw.
+using PhosphorShaders::drawLegSeed;
 
 /// `vec4 iSurfaceScreenPos` — the shader surface's position plus the
 /// host screen dimensions, both in logical pixels.

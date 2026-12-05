@@ -90,7 +90,7 @@ private:
     void setReleaseLocked(const QPointF& pos, double secondsSince, int button);
     void setStateLocked(int buttonsMask, double idleSeconds, double scale);
     void setCursorRectLocked(const QRectF& rect);
-    void setFlagsLocked(bool hasSprite, double scale);
+    void setFlagsLocked(bool hasSprite, double scale, float pressSeed, float releaseSeed);
     void setTrailLocked(std::span<const QVector4D> trail);
 
     PointerUniformsTail m_data;

@@ -21,6 +21,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
   module. An extension lists the anchors of its rows in `Anchors`, and a `Search` entry names the `Extension` in place
   of a `Page`. `ModuleHost` indexes each row on the target page, at `<module>:<anchor>`, while the extension is
   active.
+- phosphor-pointer: each press and each release has a seed, a random value in [0, 1) that `PointerHistory` draws one
+  time for the event with `drawLegSeed()`. `PointerFrameState::pressSeed` and `releaseSeed` hold them, and
+  `PointerUniformExtension` writes them to `uPointerFlags.z` and `.w`, which were reserved. A pack that adds the seed
+  to its hash shows a new pattern for each click, also at the same pixel. `PointerHistory::setSeedGenerator()` gives
+  a host that renders references the same seeds on each run.
+
+### Changed
+
+- phosphor-shaders: `drawLegSeed()` moves from phosphor-animation to `<PhosphorShaders/BaseUniforms.h>`, beside
+  `clampLegSeed()` and the `iLegSeed` member that it fills. A host that does not link phosphor-animation can now
+  draw a seed, for a leg or for an event that it gives with its age. `AnimationShaderContract::drawLegSeed` names
+  the same function, so the code that calls it does not change.
 
 ### Fixed
 

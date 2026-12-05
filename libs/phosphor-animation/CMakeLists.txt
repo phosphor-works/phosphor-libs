@@ -67,7 +67,7 @@ if(NOT TARGET PhosphorFsLoader::PhosphorFsLoader)
     find_package(PhosphorFsLoader 0.1.0 REQUIRED)
 endif()
 
-# Header-only consumption of <PhosphorShaders/CustomParamsKey.h>.
+# <PhosphorShaders/CustomParamsKey.h>, and drawLegSeed() of <PhosphorShaders/BaseUniforms.h>.
 if(NOT TARGET PhosphorShaders::PhosphorShaders)
     find_package(PhosphorShaders CONFIG REQUIRED)
 endif()
@@ -195,7 +195,6 @@ set(phosphoranimation_SRCS
     src/shaderprofile.cpp
     src/shaderprofiletree.cpp
     src/contract_pins.cpp
-    src/legseed.cpp
 
     # Layer animator (ex phosphor-animation-layer)
     src/surfaceanimator.cpp

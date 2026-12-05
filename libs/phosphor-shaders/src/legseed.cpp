@@ -1,16 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Phosphor Works Team
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
-#include <PhosphorAnimation/AnimationShaderContract.h>
 #include <PhosphorShaders/BaseUniforms.h>
 
 #include <QRandomGenerator>
 
-namespace PhosphorAnimationShaders::AnimationShaderContract {
+namespace PhosphorShaders {
 
 float drawLegSeed(QRandomGenerator& generator)
 {
-    return PhosphorShaders::clampLegSeed(generator.generateDouble());
+    return clampLegSeed(generator.generateDouble());
 }
 
 float drawLegSeed()
@@ -18,4 +17,4 @@ float drawLegSeed()
     return drawLegSeed(*QRandomGenerator::global());
 }
 
-} // namespace PhosphorAnimationShaders::AnimationShaderContract
+} // namespace PhosphorShaders

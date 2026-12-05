@@ -116,7 +116,12 @@ inline constexpr const char* kUCursorRect = "uCursorRect";
 /// DEVICE px (metadata `reach` / `reachParam` after resolution and scaling),
 /// the radius the host inflates the damage rect by; packs read it through
 /// `pointerReach()` so their extents and the host's rect cannot drift apart.
-/// `.z .w` reserved 0. UBO offset 752.
+/// `.z` = the seed of the last press, `.w` = the seed of the last release:
+/// each a random value in [0, 1) that `PhosphorShaders::drawLegSeed()` draws
+/// once for that event, 0 before the first one. A pack that offsets its hash
+/// by the seed gets a new pattern for each click, also at the same pixel, and
+/// one pattern for the whole life of a click. Packs read them through
+/// `pointerPressSeed()` and `pointerReleaseSeed()`. UBO offset 752.
 inline constexpr const char* kUPointerFlags = "uPointerFlags";
 
 /// `vec4 uPointerTrail[32]` — newest first. `.xy` canvas px, `.z` age in

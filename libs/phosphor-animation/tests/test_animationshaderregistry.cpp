@@ -14,7 +14,6 @@
 #include <QJsonObject>
 #include <QLoggingCategory>
 #include <QRegularExpression>
-#include <QRandomGenerator>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -623,27 +622,6 @@ private Q_SLOTS:
         // form would diverge from it on those systems.
         QCOMPARE(QFileInfo(effects[0].textures[0].path).canonicalFilePath(),
                  QFileInfo(QDir(effDir).filePath(QStringLiteral("atlas.png"))).canonicalFilePath());
-    }
-
-    /// drawLegSeed() takes its value from the generator and holds it in [0, 1).
-    /// Two generators with one seed give the same values, so the draw has no
-    /// state of its own, and consecutive draws differ, so a host that draws at
-    /// each leg start gets a new value.
-    void testDrawLegSeedIsHalfOpenAndFollowsTheGenerator()
-    {
-        using PhosphorAnimationShaders::AnimationShaderContract::drawLegSeed;
-        QRandomGenerator a(115);
-        QRandomGenerator b(115);
-        float previous = -1.0f;
-        for (int i = 0; i < 256; ++i) {
-            const float seed = drawLegSeed(a);
-            QVERIFY2(seed >= 0.0f && seed < 1.0f, qPrintable(QString::number(double(seed))));
-            QCOMPARE(drawLegSeed(b), seed);
-            QVERIFY(seed != previous);
-            previous = seed;
-        }
-        const float global = drawLegSeed();
-        QVERIFY(global >= 0.0f && global < 1.0f);
     }
 };
 
