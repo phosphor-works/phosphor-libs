@@ -18,22 +18,15 @@
  * The duration bounds are ENFORCED clamps, not merely slider policy.
  * They cap how long an animation may hold per-frame repaints — and, for
  * the desktop switch, the fullscreen-effect claim — so a hand-edited
- * per-event profile JSON cannot arm a multi-minute animation. Four call
- * sites clamp against them (keep in sync when adding one):
- *  - the settings load (`daemon_settings.cpp`),
- *  - the Rule timing slot, ONCE, in `resolveAnimationMotionProfile`
- *    (`shader_resolve.cpp`). The shader resolver deliberately does NOT
- *    read that slot: `resolveEventMotionProfile` owns it and feeds both
- *    the animator leg and the shader leg from one read and one clamp,
- *  - `PlasmaZonesEffect::resolveEventMotionProfile`
- *    (`shader_config_dbus.cpp`), which bounds the motion cascade's
- *    resolved DURATION at the source,
- *  - `ShaderInternal::resolveTransitionLifetimeMs`
- *    (PlasmaZones' `kwin-effect/plasmazoneseffect/shader_internal.h`), which bounds a
- *    shader transition's LIFETIME and folds in the spring settle-time
- *    rule. Both the per-window transition (`shader_transitions.cpp`) and
- *    the desktop switch (`desktoptransitionmanager.cpp`) route through
- *    it.
+ * per-event profile JSON cannot arm a multi-minute animation. An app
+ * clamps against them at each place where a duration enters:
+ *  - the settings load,
+ *  - the rule timing slot, once, in the resolver that feeds both the
+ *    animator leg and the shader leg from one read and one clamp,
+ *  - the compositor effect's resolved motion duration, at the source,
+ *  - a shader transition's lifetime, which also folds in the spring
+ *    settle-time rule, for the per-window transition and the desktop
+ *    switch alike.
  * Changing a bound changes runtime behaviour on those paths, not just
  * the slider range.
  *
@@ -134,20 +127,13 @@ constexpr int DefaultAnimationSequenceMode = SequenceModeCascade;
 /// when adding one):
 ///  - `AnimatedValue::advance` (`AnimatedValue.h`) — this library's own
 ///    integrator, and the one every spring-curve animation runs on,
-///  - the daemon's overlay shader push (`overlayservice/shader.cpp`),
-///  - the daemon-side `SurfaceAnimator`'s shader delta
+///  - the `SurfaceAnimator`'s shader delta
 ///    (`surfaceanimator_tick.cpp`),
-///  - the compositor's `iTimeDelta` uniform
-///    (`plasmazoneseffect/paint_shader_window.cpp`),
-///  - `ShaderInternal::easeProgress`
-///    (`plasmazoneseffect/shader_internal.h`), the SINGLE clamp for the
-///    spring integrator's dt on BOTH compositor paint paths — the
-///    per-window transition and the desktop switch, which share it.
-///    Neither `paint_pipeline.cpp` nor `desktoptransitionmanager.cpp`
-///    clamps the integrator dt itself; they route through this helper.
-///    The desktop switch uploads no `iTimeDelta` uniform.
-/// A synthetic fixed step (PlasmaZones' `tools/shader-render` renders at 1/fps)
-/// cannot spike and needs no clamp.
+///  - in an app: its overlay shader push, a compositor effect's
+///    `iTimeDelta` uniform, and the one clamp of the spring integrator's dt
+///    that the compositor's paint paths share.
+/// A synthetic fixed step (an offline renderer at 1/fps) cannot spike and
+/// needs no clamp.
 ///
 /// NOT clamped, and deliberately out of this library's reach:
 /// `PhosphorRendering::ShaderEffect::onPlayingTick`
@@ -185,8 +171,7 @@ constexpr float MaxShaderTimeDeltaSeconds = 0.1f;
 /// render the pixels and the window frame at different overshoots.
 ///  - `AnimatedValue` (`AnimatedValue.h`, `AnimatedValue_geometric.h`) — the
 ///    geometry animator, at the lerp and at the swept-bounds sampler,
-///  - `ShaderInternal::clampProgressForCurve`
-///    (`plasmazoneseffect/shader_internal.h`) — the shader's `iTime`,
+///  - the shader's `iTime`, which an app's compositor effect bounds,
 ///  - `PhosphorMotionAnimation` (`src/phosphormotionanimation.cpp`) — the
 ///    QML-facing bezier sampler, which bounds the same progress before it
 ///    reaches a QML property.

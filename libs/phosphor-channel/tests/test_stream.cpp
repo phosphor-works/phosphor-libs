@@ -687,7 +687,7 @@ void TestStream::failedWrite_stillReadsWhatThePeerSentBeforeItClosed()
 {
     // The other end answers and closes at once, and this end writes before it
     // reads: the write fails, and the answer in this end's input still
-    // arrives. aglow-mux lost a window's answer to a call this way.
+    // arrives. A multiplexer daemon lost a window's answer to a call this way.
     int fb = -1;
     const int fa = socketPair(fb);
     auto a = std::make_unique<Stream>(fa);

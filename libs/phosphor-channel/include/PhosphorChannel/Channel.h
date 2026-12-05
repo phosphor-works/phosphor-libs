@@ -37,7 +37,7 @@ inline constexpr std::uint32_t ProtocolVersion = 1;
 inline constexpr std::size_t MaxCodecBytes = 64;
 
 /// 1 to MaxCodecBytes of printable ASCII without spaces, such as
-/// "afterglow.state.v1".
+/// "example.state.v1".
 PHOSPHORCHANNEL_EXPORT bool validCodec(std::string_view codec);
 
 enum class WriteResult {

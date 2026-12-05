@@ -12,7 +12,7 @@
 /// (overlay, animation, surface, pointer) and the daemon's ShaderNodeRhi
 /// populates. Each family's shared GLSL header declares its samplers with
 /// `layout(binding = N)` from this table, the node builds its SRB from the same
-/// constants, and plasmazones-shader-validate reflects every baked stage back
+/// constants, and the pack validator reflects every baked stage back
 /// against it (`expectedSamplerBinding`), so a header that drifts from the
 /// table fails the pack gate instead of the pipeline.
 ///

@@ -239,7 +239,7 @@ void IdleStateMachineTest::reconfigureWhileIdleResets()
 // observe. So the state machine resumes on the way down, and an optimisation that skipped
 // rebuild() for an empty ladder would break that silently with no other test noticing.
 //
-// Deliberately NOT justified by "this is what the PlasmaZones daemon does when the user
+// Deliberately NOT justified by "this is what an app's daemon does when the user
 // turns pause-when-idle off". It is not — the daemon leaves its ladder armed for exactly
 // the reason this test describes, because an empty ladder cannot tell it the seat went idle
 // while the feature was off (see src/daemon/daemon/idle.cpp). Citing a consumer that behaves

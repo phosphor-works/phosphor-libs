@@ -109,7 +109,7 @@ void TestPointerShaderRegistry::testParsesPointerSpecificFields()
 {
     QJsonObject m = makeMetadata(QStringLiteral("trail"));
     m.insert(QLatin1String("description"), QStringLiteral("A ribbon behind the pointer."));
-    m.insert(QLatin1String("author"), QStringLiteral("PlasmaZones"));
+    m.insert(QLatin1String("author"), QStringLiteral("Example"));
     m.insert(QLatin1String("version"), QStringLiteral("1.0"));
     m.insert(QLatin1String("category"), QStringLiteral("Trail"));
     m.insert(QLatin1String("layer"), QStringLiteral("above"));
@@ -593,7 +593,7 @@ void TestPointerShaderRegistry::testEntryPointScaffoldMatchesTheSharedContract()
     // Both hosts and the validator assemble a pack the same way. The prologue
     // includes the shared helper, and the generated main calls the entry point
     // the pack defines and writes through the color hook the compositor
-    // overrides. PlasmaZones ships the helper, so its test_pointer_shared_helper
+    // overrides. The app that ships the helper has a test that
     // checks that the include ships and that the helper agrees with this
     // scaffold.
     const QString prologue = PointerShaderRegistry::pointerEntryPrologue();

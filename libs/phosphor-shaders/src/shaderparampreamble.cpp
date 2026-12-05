@@ -54,10 +54,10 @@ bool isValidParamId(const QString& id)
 /// itself serves every family, and only the animation header reserves these.
 bool isReservedAnimationParamId(const QString& id)
 {
-    // Kept in step with the `#define p_...` lines in
-    // plasmazones/data/animations/shared/animation_uniforms.glsl by hand: that header is data,
+    // Kept in step with the `#define p_...` lines in the packs'
+    // animation/shared/animation_uniforms.glsl by hand: that header is data,
     // not a compiled input, so nothing can assert the pairing. A grep for
-    // "^#define p_" across plasmazones/data/*/shared is what enumerates it.
+    // "^#define p_" across the packs' */shared directories enumerates it.
     return id == QLatin1String("reversed");
 }
 

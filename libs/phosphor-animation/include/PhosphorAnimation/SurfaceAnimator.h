@@ -141,7 +141,7 @@ public:
      * surfaced at `qCWarning` so a typo doesn't silently degrade the
      * animation. `check-animation-profiles.py` does not help here: it is a
      * manual tool with no CMake target any more, and it reads profile JSON
-     * under plasmazones/data/profiles rather than QML or C++ literals. The
+     * under an app's profile directory rather than QML or C++ literals. The
      * runtime warning is the only backstop for `setupSurfaceAnimator`-style
      * registrations.
      *

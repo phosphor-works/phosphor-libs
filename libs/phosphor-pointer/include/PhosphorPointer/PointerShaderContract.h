@@ -139,8 +139,8 @@ inline constexpr const char* kUPointerTrail = "uPointerTrail";
 /// texture unit 0 holds on the compositor at that point of the frame, which
 /// is undefined content rather than a black or transparent texel. The same
 /// holds for a `uTexture<N>` slot the metadata `textures` list does not
-/// declare. The static gate for both lives in the pack validator
-/// (`plasmazones-shader-validate`), not in this contract or its runtimes.
+/// declare. The static gate for both lives in the pack validator, not in
+/// this contract or its runtimes.
 inline constexpr const char* kUCursorSprite = "uCursorSprite";
 
 /// `sampler2D uTexture1..3` — user-declared image textures (metadata

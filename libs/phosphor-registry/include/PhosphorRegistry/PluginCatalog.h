@@ -38,7 +38,7 @@ struct PHOSPHORREGISTRY_EXPORT PluginSeam
     /// Directory name under each plugin root, for example `bar-widget`.
     QString name;
     /// The IID every plugin of this seam declares, for example
-    /// `org.phosphor_works.Lambent.BarWidget/1`.
+    /// `org.phosphor_works.BarWidget/1`.
     QString iid;
     /// The `ApiVersion` this build loads. A plugin built for another one is
     /// refused before its library is loaded.

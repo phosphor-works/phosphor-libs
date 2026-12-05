@@ -10,8 +10,8 @@ the `SurfaceDecoration.qml` chain host in the QML module `org.phosphor.surface`.
 
 [`phosphor-surface`](../phosphor-surface/README.md) is the pack subsystem. It uses Qt Core and Qt Gui only, so that
 the KWin effect can link it without Qt Quick. This library is the on-screen half for a Qt Quick scene. Its consumers
-are the PlasmaZones daemon (OSD and popup decorations), the settings app (live decoration preview) and the
-phosphor-shell binary (shell chrome).
+are an app's daemon (OSD and popup decorations), a settings app (live decoration preview) and the phosphor-shell
+binary (shell chrome).
 
 ## Key types
 

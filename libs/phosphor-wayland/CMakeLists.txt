@@ -504,7 +504,7 @@ phosphor_install_qt_plugin(phosphorwayland-qpa wayland-shell-integration)
 # and jsoncons notices (phosphor_install_notice). Read from the XML at configure
 # time, so the file follows the vendored protocols. A protocol whose notice is
 # missing, or whose licence is neither of the two, stops the configure rather
-# than shipping without its notice (phosphor-works/PlasmaZones#1193).
+# than shipping without its notice.
 file(GLOB _ps_proto_files LIST_DIRECTORIES false CONFIGURE_DEPENDS "${_ps_proto_dir}/*.xml")
 list(SORT _ps_proto_files)
 string(CONCAT _ps_license_text

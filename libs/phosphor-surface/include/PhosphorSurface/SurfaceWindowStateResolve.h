@@ -37,7 +37,7 @@ struct SurfaceShaderEffect;
  * layers. Returns true when the pack stays in the chain.
  *
  * Host-optional: only a host that knows whether its window fills its output
- * calls it. The PlasmaZones KWin effect's window decorations do, together with
+ * calls it. The window decorations of a KWin effect do, together with
  * chainSquareWhenMaximized; the overlay and shell hosts decorate surfaces with
  * no maximized state and do not. No bundled pack declares either flag.
  */

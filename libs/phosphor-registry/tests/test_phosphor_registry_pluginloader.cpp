@@ -69,7 +69,7 @@ private Q_SLOTS:
     {
         const PluginSeam seam = PluginLoader::barWidgetSeam();
         QCOMPARE(seam.name, QStringLiteral("bar-widget"));
-        QCOMPARE(seam.iid, QStringLiteral("org.phosphor_works.Lambent.BarWidget/1"));
+        QCOMPARE(seam.iid, QStringLiteral("org.phosphor_works.BarWidget/1"));
         QCOMPARE(seam.apiVersion, 1);
     }
 

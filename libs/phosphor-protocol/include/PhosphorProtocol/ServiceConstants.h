@@ -27,12 +27,9 @@ inline constexpr QLatin1String ObjectPath("/org/phosphor_works/Placement");
 /// `<datadir>/phosphor-works/placement-hosts/` and
 /// `$XDG_STATE_HOME/phosphor-works/placement-host.json`. These spell the
 /// derived names by hand, since none of them can read this header, and have to
-/// be changed in step with it: the install rule for the PlasmaZones descriptor
-/// in plasmazones/CMakeLists.txt and the uninstall backstop in
-/// cmake/uninstall.cmake.in (the `placement-hosts` directory), and
-/// packaging/local-install/uninstall.sh and the message in
-/// packaging/arch/plasmazones.install (the `placement-host.json` state
-/// record).
+/// be changed in step with it: in each host app, the install rule of its
+/// descriptor and the uninstall steps of its packages (the `placement-hosts`
+/// directory and the `placement-host.json` state record).
 inline constexpr QLatin1String HostApi("placement");
 
 /// Quick-layout slots are numbered 1..QuickLayoutSlotCount. Protocol-level
@@ -53,9 +50,8 @@ inline constexpr QLatin1String HostApi("placement");
 /// ConfigDefaults::WorkspaceSlotCount, so raising this count means raising the
 /// workspace slot bound with it. phosphor-zones' `LayoutRegistry::QuickSlotCount` does
 /// not depend on phosphor-protocol; the daemon's LayoutAdaptor, which links
-/// both, static_asserts the two equal. The settings app's QuickLayoutSlotsCard.qml
-/// (PlasmaZones' settings/qml/pages/layouts/) spells the count as the
-/// literal `model` of its slot Repeater, because QML cannot read this header,
+/// both, static_asserts the two equal. A settings app's quick-layout slot card
+/// spells the count as the literal `model` of its slot Repeater, because QML cannot read this header,
 /// and that one has to be changed in step by hand.
 inline constexpr int QuickLayoutSlotCount = 9;
 
@@ -73,8 +69,8 @@ inline constexpr QLatin1String WindowDrag("org.phosphor_works.Placement.WindowDr
 inline constexpr QLatin1String WindowTracking("org.phosphor_works.Placement.WindowTracking");
 inline constexpr QLatin1String Overlay("org.phosphor_works.Placement.Overlay");
 // Shared tiling-family engine pipeline (autotile + scrolling). The
-// lifecycle surface moved here from the Autotile interface (then
-// org.plasmazones.Autotile, see the v5 and v11 notes below) when the
+// lifecycle surface moved here from the Autotile interface (under its
+// earlier name, see the v5 and v11 notes below) when the
 // scrolling engine joined; the Autotile name now carries only autotile's own
 // verbs. The project ships daemon and effect together, so no wire
 // compatibility alias is kept.
@@ -193,11 +189,10 @@ inline constexpr QLatin1String Activities("activities");
 /// PAINT override map (scrollTabPaintOverridesChanged / scrollTabPaintOverrides,
 /// every key below) and the per-window rule COLOUR map (scrollTabColors /
 /// scrollTabColorsChanged, the colour keys only). The daemon produces them
-/// (plasmazones/src/dbus/windowtrackingadaptor/internal.h's WindowPaintKeys /
-/// WindowColorKeys forward to these) and the effect's TilingHandler reads them;
-/// this is the ONE home for the spellings, so a rename is a compile error on
-/// both sides rather than a silently dropped override. The XML DocStrings in
-/// plasmazones/data/dbus/org.phosphor_works.Placement.Tiling.xml (and a few C++ doc
+/// (its window paint and color key tables forward to these) and the effect
+/// reads them; this is the ONE home for the spellings, so a rename is a compile error on
+/// both sides rather than a silently dropped override. The XML DocStrings of
+/// the org.phosphor_works.Placement.Tiling interface (and a few C++ doc
 /// comments) repeat the spellings as prose only.
 namespace ScrollTabKey {
 inline constexpr QLatin1String TabStyle("tabStyle");
@@ -237,7 +232,7 @@ inline constexpr QLatin1String FontStrikeout("fontStrikeout");
 /// TilingHandler reads it; one home for the spellings, on
 /// ScrollTabKey's terms, so a rename is a compile error on both sides rather
 /// than a lookup that silently misses its diagnostic label. The XML DocString
-/// in plasmazones/data/dbus/org.phosphor_works.Placement.Scrolling.xml repeats them
+/// of the org.phosphor_works.Placement.Scrolling interface repeats them
 /// as prose only.
 namespace ScrollBehaviourKey {
 inline constexpr QLatin1String FocusFollowsMouse("focusFollowsMouse");
@@ -250,12 +245,10 @@ inline constexpr QLatin1String VerticalAxis("verticalAxis");
 /// column as tabbed instead of as a plain window.
 ///
 /// These C++ surfaces spell them through the constants and must agree: the
-/// daemon's visibleStripJson wire
-/// (plasmazones/src/dbus/scrollingadaptor/scrollingadaptor.cpp), the daemon's
+/// daemon's visibleStripJson wire, the daemon's
 /// own OSD strip card, which builds its zone maps in-process without crossing
-/// the bus (plasmazones/src/daemon/stripzones.h), the settings app,
-/// which reshapes the wire into the same zone maps
-/// (PlasmaZones' settings/src/controller/settingscontroller_session.cpp), and
+/// the bus, the settings app, which reshapes the wire into the same zone
+/// maps, and
 /// the Phosphor shell's placement map, which reads TabCount off the wire to
 /// count a tabbed column's stack
 /// (phosphor-shell-libs/libs/phosphor-shell/src/placementmapparser.cpp). One
@@ -283,8 +276,8 @@ namespace StripPreviewKey {
 /// indicator — the single "no indicator here" gate on this payload, as the
 /// null rect is on the compositor's.
 inline constexpr QLatin1String TabCount("tabCount");
-/// The tile's own 0-based tab within that count. Note the strip-card payload
-/// (PlasmaZones' libs/plasmazones-core/src/common/stripcardserialize.cpp) spells an unrelated BOOLEAN the same
+/// The tile's own 0-based tab within that count. Note that a strip-card
+/// payload of the host app can spell an unrelated BOOLEAN the same
 /// way for a different consumer; the two never meet, but a grep for the
 /// spelling finds both.
 inline constexpr QLatin1String ActiveTab("activeTab");
@@ -301,8 +294,7 @@ inline constexpr QLatin1String TabLength("tabLength");
 /// Keys of the STRIP MODEL payload, org.phosphor_works.Placement.Scrolling.stripModelJson:
 /// the whole strip of one screen as the Phosphor shell's placement map draws
 /// it, columns on and off screen alike, in pixels along the strip's own axis.
-/// Spelled here so the daemon's serializer
-/// (plasmazones/src/dbus/scrollingadaptor/scrollingadaptor.cpp) and the
+/// Spelled here so the daemon's serializer and the
 /// shell's reader
 /// (phosphor-shell-libs/libs/phosphor-shell/src/placementmapparser.cpp)
 /// compile against one definition. Distinct from StripPreviewKey above, which
@@ -355,7 +347,7 @@ inline constexpr QLatin1String Minimized("minimized");
 /// as a drop proxy lets a real compositor drag that lands on the miniature
 /// resolve to the full-size zone under the cursor. The shell builds the
 /// object (phosphor-shell-libs/libs/phosphor-shell/src/placementmapparser.cpp),
-/// the daemon (plasmazones/src/dbus/windowdragadaptor/dropproxy.cpp) parses it.
+/// the daemon's drop proxy parses it.
 /// Every rect is [x, y, w, h] in the registering screen's LOGICAL pixels,
 /// the units the compositor lays windows out in (not the output's device
 /// pixels, which differ on a scaled output), with the screen's top-left
@@ -415,19 +407,19 @@ inline constexpr QLatin1String Id("id");
 //       branch. A new change AFTER v5 ships needs v6.
 //
 //       Interfaces (the names this release used, before the v11 rename).
-//       The org.plasmazones.Autotile lifecycle surface moved
-//       wholesale to the engine-neutral org.plasmazones.Tiling interface
+//       The Autotile lifecycle surface moved
+//       wholesale to the engine-neutral Tiling interface
 //       (property managedScreens, signal managedScreensChanged), with
-//       engine-specific verbs split onto org.plasmazones.Autotile /
-//       org.plasmazones.Scrolling. The scrolling tab indicators moved from a
+//       engine-specific verbs split onto Autotile /
+//       Scrolling. The scrolling tab indicators moved from a
 //       daemon-rendered layer surface into the KWin effect's own paint pass,
-//       so org.plasmazones.Scrolling LOST scrollTabSurfaces and
-//       scrollTabSurfaceChanged and org.plasmazones.Tiling GAINED the
+//       so Scrolling LOST scrollTabSurfaces and
+//       scrollTabSurfaceChanged and Tiling GAINED the
 //       transport that replaces them (scrollTabStrips / scrollTabStripsChanged,
 //       scrollTabPaintOverrides / scrollTabPaintOverridesChanged,
 //       scrollTabColors / scrollTabColorsChanged).
 //
-//       NOT part of this step: org.plasmazones.Overlay's
+//       NOT part of this step: the Overlay interface's
 //       setWindowThumbnailDmabuf, the zero-copy thumbnail path. It has been on
 //       the wire with its present signature since 3.1.0, the first release to
 //       carry v4. A false reply routes the caller back to
@@ -834,8 +826,7 @@ inline constexpr QLatin1String Id("id");
 //       owner-wins correction would never land.
 //
 //       Names. The service, object path, interfaces and error names moved
-//       from org.plasmazones, /PlasmaZones, org.plasmazones.<Interface> and
-//       org.plasmazones.Error.* to org.phosphor_works.Placement,
+//       from the names of the first host app to org.phosphor_works.Placement,
 //       /org/phosphor_works/Placement, org.phosphor_works.Placement.<Interface>
 //       and org.phosphor_works.Placement.Error.*, and the apps' own D-Bus
 //       names to the Apps namespace's entries. A v10 peer therefore never reaches
@@ -990,9 +981,9 @@ inline constexpr int SnapAssistThumbnailMaxDimension = 1024;
 
 // How big the snap-assist card actually draws a thumbnail, in logical
 // pixels, as a function of the zone it sits in and how many candidates
-// share it. This is the C++ twin of the sizing bindings in
-// plasmazones/src/ui/SnapAssistContent.qml (candidateFlow.iconSize: cardScaleBase,
-// iconSizeRatio, minIconSize) and MUST be kept in step with them. The
+// share it. This is the C++ twin of the sizing bindings of the host app's
+// snap-assist card (its icon size, scale base, size ratio and minimum icon
+// size) and MUST be kept in step with them. The
 // effect captures at this size times the output scale rather than at a
 // fixed 256, so a burst of candidates ships small buffers and a lone
 // candidate in a big zone on a HiDPI output is not upscaled. Drift between

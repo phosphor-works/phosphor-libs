@@ -99,7 +99,7 @@ document. It wins over the file for every read, and nested objects merge key by 
 `reparseConfiguration()`, and the backend never writes it back:
 
 ```cpp
-// afterglow -o Audio.enabled=false
+// example -o Audio.enabled=false
 backend->setOverlay(QJsonObject{
     {QStringLiteral("Audio"), QJsonObject{{QStringLiteral("enabled"), false}}},
 });
@@ -136,7 +136,8 @@ machine-written file with no data worth keeping, call `setOverwriteUnreadable(tr
 ## Hosts of a settings API
 
 More than one host can serve some settings, and each host keeps them in its own file. For example, the placement
-settings belong to PlasmaZones on KWin. A settings module edits the correct file whether the host runs or not:
+settings belong to one host on KWin and to another on a different compositor. A settings module edits the correct file
+whether the host runs or not:
 
 - The package of each host installs a descriptor. This is a `*.json` file in
   `<datadir>/phosphor-works/<api>-hosts/`. It holds the id, name, bus name, backend, config path and the desktops

@@ -16,7 +16,7 @@ namespace PhosphorRules {
  * @brief Persistent store for the unified Rule set.
  *
  * Owns an in-memory @ref RuleSet and persists it to a caller-supplied
- * file path (the daemon points it at @c ~/.config/phosphor-works/plasmazones/rules.json,
+ * file path (for example @c ~/.config/phosphor-works/<app>/rules.json,
  * schema v4). The daemon is the primary writer — settings / KCM normally
  * mutate the store over D-Bus — but the file is also rewritten out of
  * process (settings reset, config import, hand edits), which an owner picks
@@ -38,7 +38,7 @@ namespace PhosphorRules {
  * it never derives a config location itself; the caller passes the path.
  *
  * Separate-process consumers that own their own store and have no D-Bus path to
- * the daemon (standalone @c plasmazones-settings, @c plasmazones-editor) can
+ * the daemon (a standalone settings app or layout editor) can
  * opt into cross-process auto-reload via @ref RuleStoreWatcher, which
  * watches the file and drives @ref load() on external writes. The store's
  * idempotent @ref load() (it emits only on a real content change) makes that

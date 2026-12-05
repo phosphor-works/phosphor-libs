@@ -326,7 +326,7 @@ private Q_SLOTS:
     void start_needsAPath();
     void socketPathForApp_takesTheVariableFirst();
     void appName_rejectsUnsafeNames();
-    void displayName_followsAfterglow();
+    void displayName_followsTheSuiteRule();
     void displaySocketPath_namesTheDisplay();
 };
 
@@ -1114,10 +1114,10 @@ void TestPhosphorIpcRouter::appName_rejectsUnsafeNames()
     }
 }
 
-void TestPhosphorIpcRouter::displayName_followsAfterglow()
+void TestPhosphorIpcRouter::displayName_followsTheSuiteRule()
 {
-    // The cases of Afterglow's SocketTest (AfterglowProto::displayName), so
-    // that the two rules stay one.
+    // The cases of the one rule that every app of the suite uses for its
+    // per-display socket, so that the apps agree on it.
     QCOMPARE(IpcRouter::displayName(QStringLiteral("wayland-1")), QStringLiteral("wayland-1"));
     QCOMPARE(IpcRouter::displayName(QString()), QStringLiteral("wayland-0"));
     QCOMPARE(IpcRouter::displayName(QStringLiteral("/")), QStringLiteral("wayland-0"));

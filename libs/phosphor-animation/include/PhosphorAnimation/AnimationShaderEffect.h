@@ -340,9 +340,8 @@ struct PHOSPHORANIMATION_EXPORT AnimationShaderEffect
 /// such as `["strip", "appearance"]` stays offered on ambiguous rows: its
 /// appearance leg is live under them.
 ///
-/// This is the (effect × path) analogue of
-/// `PlasmaZones::eventPathSupportsShaderLeg(path)`, which gates whether a
-/// path can run ANY shader. Both the settings picker (to dim incompatible
+/// This is the (effect × path) analogue of the app's own predicate that
+/// gates whether a path can run ANY shader. Both the settings picker (to dim incompatible
 /// effects) and any future runtime verification consult this one predicate
 /// so the policy has a single source of truth.
 PHOSPHORANIMATION_EXPORT bool shaderEffectAppliesToEventPath(const AnimationShaderEffect& effect, const QString& path);
@@ -368,9 +367,8 @@ PHOSPHORANIMATION_EXPORT bool shaderEffectAppliesToEventPath(const AnimationShad
 ///   • the daemon never warm-bakes them and `SurfaceAnimator` refuses to
 ///     attach them (their source no longer compiles on the strict SPIR-V
 ///     qsb target);
-///   • daemon-target bake tests and `plasmazones-shadervalidate` skip
-///     them — kwin-path compile coverage lives in
-///     `test_animation_shader_kwin_bake`.
+///   • daemon-target bake tests and the pack validator skip them. The
+///     compile coverage of the kwin path is a test of the app.
 PHOSPHORANIMATION_EXPORT bool shaderEffectIsCompositorOnly(const AnimationShaderEffect& effect);
 
 } // namespace PhosphorAnimationShaders

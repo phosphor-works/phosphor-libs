@@ -35,7 +35,7 @@ QString ScreenResolver::effectiveScreenAt(const QPoint& pos, const ResolverEndpo
     // connector-suffixed IDs. Skip the call entirely if the daemon isn't
     // already on the bus so we don't trigger D-Bus auto-activation as a
     // side-effect of a cursor-screen lookup (the editor can legitimately
-    // run before the daemon — e.g. `plasmazones-editor --help`).
+    // run before the daemon — e.g. a layout editor's `--help`).
     auto bus = QDBusConnection::sessionBus();
     auto* busIface = bus.interface();
     const bool daemonOnBus = bus.isConnected() && busIface && busIface->isServiceRegistered(endpoint.service);

@@ -203,7 +203,7 @@ private Q_SLOTS:
 
     void testValueForField_isTiledIsWindowSourced()
     {
-        // IsTiled is the fourth PlasmaZones state field and the one its three
+        // IsTiled is the fourth placement state field and the one its three
         // neighbours' test above never covered. It is WINDOW-sourced, which is
         // load-bearing twice over: it must be absent on a windowless context
         // query (so a positive leaf is inert there), and it must appear in

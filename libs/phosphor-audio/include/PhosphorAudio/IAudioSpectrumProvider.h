@@ -24,7 +24,7 @@ enum class ChannelMode {
 
 /// Canonical config-string forms ("stereo", "mono-average", "mono-left",
 /// "mono-right") for persisting a ChannelMode. fromString falls back to
-/// Stereo for unknown input. PlasmaZones itself persists the canonical
+/// Stereo for unknown input. An app can persist the canonical
 /// strings directly (its settings UI writes them), so it only consumes
 /// fromString; toString is the symmetric serialization half kept for
 /// library consumers that hold a ChannelMode and need the persisted form.

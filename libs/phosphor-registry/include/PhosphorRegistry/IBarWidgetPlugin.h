@@ -41,5 +41,5 @@ protected:
 
 } // namespace PhosphorRegistry
 
-#define PhosphorRegistryBarWidgetPlugin_iid "org.phosphor_works.Lambent.BarWidget/1"
+#define PhosphorRegistryBarWidgetPlugin_iid "org.phosphor_works.BarWidget/1"
 Q_DECLARE_INTERFACE(PhosphorRegistry::IBarWidgetPlugin, PhosphorRegistryBarWidgetPlugin_iid)

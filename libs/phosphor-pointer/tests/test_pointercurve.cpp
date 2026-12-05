@@ -6,7 +6,7 @@
 // samples after an inverse-time smoothing kernel, and both of those live in
 // data/pointer/shared/pointer_lib.glsl rather than in any C++ this library
 // compiles. These tests mirror the two shared functions and pin the behavior
-// the mirror must have. PlasmaZones' test_pointer_shared_helper pins the
+// the mirror must have. A test of the app that ships the packs pins the
 // mirror's constants against the shipped GLSL, so a retune of the curve
 // cannot leave these tests measuring the old one.
 

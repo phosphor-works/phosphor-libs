@@ -428,9 +428,9 @@ private Q_SLOTS:
     /// `Binding on wallpaperTexture { value: <var holding a QImage> }` wrote
     /// NOTHING through it, silently, with no engine warning, while a bool
     /// binding beside it applied. A C++ setProperty() with an exact-typed
-    /// QVariant never reproduced it, so only a real binding pins the fix. The
-    /// plasmazones tier sweeps its shipping QML for the broken shapes
-    /// (test_shader_item_qml_bindings); this pins the shape that works.
+    /// QVariant never reproduced it, so only a real binding pins the fix. An
+    /// app sweeps its shipping QML for the broken shapes; this pins the shape
+    /// that works.
     void testSurfaceShaderItem_qmlBindingDeliversTheWallpaperImage()
     {
         QImage backdrop(8, 4, QImage::Format_RGBA8888);

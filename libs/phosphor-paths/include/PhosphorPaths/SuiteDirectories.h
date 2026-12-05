@@ -27,8 +27,8 @@ PHOSPHORPATHS_EXPORT QString commonDataSubdir(const QString& tree);
 /// slash, backslash or control character.
 PHOSPHORPATHS_EXPORT bool isValidDirectoryName(const QString& name);
 
-/// The application's own folder name inside `phosphor-works` (PlasmaZones:
-/// `plasmazones`). Set once, at the top of main(), before anything reads a
+/// The application's own folder name inside `phosphor-works` (for example
+/// `example-app`). Set once, at the top of main(), before anything reads a
 /// path. Nothing here supplies a default: reading it unset is a programming
 /// error and aborts, rather than handing out a path every app shares. A name
 /// that isValidDirectoryName() refuses aborts too.

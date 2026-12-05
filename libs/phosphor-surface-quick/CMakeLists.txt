@@ -15,11 +15,11 @@
 #     anchor's rect. Shipped as the QML module `org.phosphor.surface`, which
 #     also registers SurfaceShaderItem.
 #
-# Consumers: the plasmazones daemon (OSD and popup decorations), the settings
-# app (live decoration preview), the phosphor-shell binary (ShellChrome) and
-# the plasmazones unit tests that exercise the host and the item's bindings.
-# The shell tier depending on this library rather than on the plasmazones
-# tier is what keeps the moon layer graph acyclic.
+# Consumers: an app's daemon (OSD and popup decorations), a settings app (live
+# decoration preview), the phosphor-shell binary (ShellChrome) and the unit
+# tests of an app that exercise the host and the item's bindings. The shell
+# tier depending on this library rather than on an app tier is what keeps the
+# layer graph acyclic.
 
 # 3.19 floor: this file uses cmake_language(DEFER CALL ...) for the plugin
 # rpath. A lower floor would fail mid-configure with an unknown-command error
@@ -150,7 +150,7 @@ target_link_libraries(PhosphorSurfaceQuick
     PRIVATE
         PhosphorShaders::PhosphorShaders
         # ShaderNodeRhi.h includes <rhi/qrhi.h>; the same private-header
-        # dependency plasmazones_rendering carried for the item.
+        # dependency that the item had before it moved here.
         Qt6::GuiPrivate
 )
 
@@ -221,7 +221,7 @@ target_link_libraries(PhosphorSurfaceQuickQml
     PRIVATE
         PhosphorShaders::PhosphorShaders
         # ShaderNodeRhi.h includes <rhi/qrhi.h>; the same private-header
-        # dependency plasmazones_rendering carried for the item.
+        # dependency that the item had before it moved here.
         Qt6::GuiPrivate
 )
 

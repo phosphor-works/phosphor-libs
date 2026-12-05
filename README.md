@@ -4,9 +4,9 @@
 # phosphor-libs
 
 phosphor-libs is the shared LGPL Qt 6 and Wayland code of the [phosphor-works](https://github.com/phosphor-works)
-apps: PlasmaZones, Afterglow and the Phosphor compositor and shell. Its libraries do rendering, layer-shell surfaces,
-desktop shells and the foundations that window placement uses. The placement engines are in
-[phosphor-engine-libs](https://github.com/phosphor-works/phosphor-engine-libs), which builds on this repository.
+apps. Its libraries do rendering, layer-shell surfaces, desktop shells and the foundations that window placement
+uses. The placement engines are in [phosphor-engine-libs](https://github.com/phosphor-works/phosphor-engine-libs),
+which builds on this repository.
 These engines are zones, tiles, workspaces, the snap, tile and scroll engines, and the engine runtime.
 
 ## Libraries

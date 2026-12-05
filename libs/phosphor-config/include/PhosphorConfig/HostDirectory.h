@@ -21,13 +21,13 @@ namespace PhosphorConfig {
 /// One host of a settings API, as the static descriptor its package installs
 /// in `<datadir>/phosphor-works/<api>-hosts/` describes it:
 ///
-///     { "Id": "plasmazones", "Name": "PlasmaZones", "BusName": "org.phosphor_works.Placement",
-///       "Backend": "json", "ConfigPath": "$XDG_CONFIG_HOME/phosphor-works/plasmazones/config.json",
+///     { "Id": "example", "Name": "Example", "BusName": "org.phosphor_works.Placement",
+///       "Backend": "json", "ConfigPath": "$XDG_CONFIG_HOME/phosphor-works/example/config.json",
 ///       "Desktops": ["KDE"] }
 ///
 /// Several hosts can serve one API, each keeping its settings in its own
-/// file. PlasmaZones serves the placement API on KWin, and the Phosphor
-/// compositor is the intended second host. A settings module reads the
+/// file. For example, one host serves the placement API on KWin, and a
+/// compositor can be a second host. A settings module reads the
 /// descriptors to find the file to edit whether or not the host runs.
 struct PHOSPHORCONFIG_EXPORT HostDescriptor
 {
@@ -98,7 +98,7 @@ struct PHOSPHORCONFIG_EXPORT HostResolution
     /// be a different host.
     ///
     /// Owning the name is not the same as answering on it. A host takes its
-    /// bus name, and PlasmaZones writes its record, before it registers the
+    /// bus name, and writes its record, before it registers the
     /// objects behind the name, so for a moment at start a call to the
     /// owner fails with `org.freedesktop.DBus.Error.UnknownObject` although
     /// running is true and the host's fresh record already satisfies rule 1
