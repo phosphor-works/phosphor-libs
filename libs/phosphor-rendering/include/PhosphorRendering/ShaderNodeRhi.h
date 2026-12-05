@@ -240,10 +240,9 @@ public:
     /// hide leg); kwin-effect parity is handled directly via setUniform
     /// on the kwin path.
     void setIsReversed(bool reverse);
-    /// Per-leg random seed in [0, 1). Forward through to
-    /// BaseUniforms::iLegSeed at offset 664. SurfaceAnimator draws a fresh
-    /// value when a leg starts. The kwin-effect pushes its own twin via
-    /// setUniform on the kwin path.
+    /// Per-leg random seed in [0, 1), forwarded to BaseUniforms::iLegSeed at
+    /// offset 664. The caller holds the range (ShaderEffect::setLegSeed does,
+    /// with PhosphorShaders::clampLegSeed).
     void setLegSeed(float seed);
 
     // ── Custom Parameters (indexed API) ────────────────────────────────

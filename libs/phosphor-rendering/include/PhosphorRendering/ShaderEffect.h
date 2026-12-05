@@ -268,9 +268,10 @@ public:
         return m_legSeed;
     }
     /// Per-leg random seed forwarded to ShaderNodeRhi → BaseUniforms::iLegSeed.
-    /// SurfaceAnimator draws a fresh value in [0, 1) on every leg. A host
-    /// that replays a leg (the settings preview) draws its own. The value is
-    /// clamped into [0, 1).
+    /// SurfaceAnimator draws a new value on each leg, and a host that drives
+    /// its own legs draws its own with AnimationShaderContract::drawLegSeed().
+    /// The value goes through PhosphorShaders::clampLegSeed, so legSeed()
+    /// reads the float in [0, 1) that the shader gets.
     void setLegSeed(qreal seed);
 
     QSizeF iResolution() const
@@ -961,7 +962,7 @@ private:
     QPointF m_iMouse;
     int m_iFrame = 0;
     bool m_isReversed = false;
-    qreal m_legSeed = 0.0;
+    float m_legSeed = 0.0f;
     bool m_playing = false;
     QMetaObject::Connection m_playingConnection;
     /// Assigned on both arms of the version split: the window's DPR notifier

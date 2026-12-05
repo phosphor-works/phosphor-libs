@@ -8,7 +8,9 @@
 #include <QtTest/QtTest>
 
 #include <cstddef> // offsetof, for the golden slots' iDate exclusion
+#include <cmath>
 #include <cstring>
+#include <limits>
 
 using namespace PhosphorShaders;
 
@@ -183,6 +185,30 @@ private Q_SLOTS:
     /// iLegSeed is the float at std140 offset 664, where the animation
     /// contract's UBO branch declares it, and it reaches the bytes the
     /// scene-header region uploads.
+    /// clampLegSeed holds every input in [0, 1) at float precision. The edge
+    /// inputs are the ones a cast alone gets wrong: a double just below 1
+    /// rounds up to 1.0f, a NaN and -0.0 are not plain zeros, and a value
+    /// above the float range must not be cast.
+    void clamp_leg_seed_holds_the_half_open_range()
+    {
+        constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+        constexpr double inf = std::numeric_limits<double>::infinity();
+        QCOMPARE(clampLegSeed(0.0), 0.0f);
+        QCOMPARE(clampLegSeed(0.375), 0.375f);
+        QCOMPARE(clampLegSeed(-1.0), 0.0f);
+        QCOMPARE(clampLegSeed(-inf), 0.0f);
+        QCOMPARE(clampLegSeed(nan), 0.0f);
+        QVERIFY(!std::signbit(clampLegSeed(-0.0)));
+        QCOMPARE(clampLegSeed(std::nextafter(1.0, 0.0)), kLegSeedMax);
+        QCOMPARE(clampLegSeed(1.0), kLegSeedMax);
+        QCOMPARE(clampLegSeed(inf), kLegSeedMax);
+        QCOMPARE(clampLegSeed(1e300), kLegSeedMax);
+        QCOMPARE(kLegSeedMax, std::nextafter(1.0f, 0.0f));
+        // Below the top float, the value is the plain cast.
+        QCOMPARE(clampLegSeed(double(kLegSeedMax) - 1e-9), static_cast<float>(double(kLegSeedMax) - 1e-9));
+        QVERIFY(clampLegSeed(double(kLegSeedMax) - 1e-9) < 1.0f);
+    }
+
     void leg_seed_lands_at_offset_664()
     {
         UboFrameState state = makeFixedState();

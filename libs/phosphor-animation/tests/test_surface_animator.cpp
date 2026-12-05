@@ -37,6 +37,7 @@
 #include <PhosphorAnimation/AnimationShaderContract.h>
 #include <PhosphorAnimation/AnimationShaderRegistry.h>
 #include <PhosphorRendering/ShaderEffect.h>
+#include <PhosphorShaders/BaseUniforms.h>
 
 #include <QDir>
 #include <QFile>
@@ -1487,30 +1488,39 @@ private Q_SLOTS:
     }
 
     /// The legSeed property holds the contract's [0, 1) range whatever a host
-    /// writes. A negative or NaN value reads 0, and 1 or more reads the largest
-    /// float below 1, so the uploaded float never reaches 1.0f.
+    /// writes, and reads back the float that the shader gets. A negative or
+    /// NaN value reads 0, and 1 or more reads the largest float below 1. The
+    /// edge cases of the clamp itself are in phosphor-shaders' tests.
     void legSeed_property_clamps_to_the_contract_range()
     {
         PhosphorRendering::ShaderEffect item;
+        QSignalSpy changed(&item, &PhosphorRendering::ShaderEffect::legSeedChanged);
         QCOMPARE(item.legSeed(), 0.0);
         item.setLegSeed(0.25);
         QCOMPARE(item.legSeed(), 0.25);
+        QCOMPARE(changed.count(), 1);
+        item.setLegSeed(0.25);
+        QCOMPARE(changed.count(), 1);
         item.setLegSeed(-0.5);
         QCOMPARE(item.legSeed(), 0.0);
         item.setLegSeed(std::numeric_limits<qreal>::quiet_NaN());
         QCOMPARE(item.legSeed(), 0.0);
-        const qreal topFloat = static_cast<qreal>(std::nextafter(1.0f, 0.0f));
+        const qreal topFloat = static_cast<qreal>(PhosphorShaders::kLegSeedMax);
         item.setLegSeed(1.0);
         QCOMPARE(item.legSeed(), topFloat);
         item.setLegSeed(std::nextafter(1.0, 0.0));
         QCOMPARE(item.legSeed(), topFloat);
-        QVERIFY(static_cast<float>(item.legSeed()) < 1.0f);
+        // A double with more precision than a float reads back as the float.
+        item.setLegSeed(0.1);
+        QCOMPARE(item.legSeed(), static_cast<qreal>(0.1f));
     }
 
-    /// Every shader leg gets a fresh iLegSeed in [0, 1). The fresh-attach path
-    /// (a hide with nothing parked) and the reuse path (the show that claims the
-    /// parked tower) each draw one. Two draws that match would mean a path that
-    /// forgot to draw, since equal 24-bit draws have a chance of 2^-24.
+    /// Every shader leg gets a new iLegSeed in [0, 1). The fresh-attach path (a
+    /// hide with nothing parked), the reuse path (the show that claims the
+    /// parked tower) and a superseding leg (a hide that interrupts a running
+    /// show, which restarts the progress) each draw one. Each check writes the
+    /// 0 sentinel first, so a path that does not draw keeps 0 and fails. A
+    /// draw of exactly 0 has a chance near 2^-24.
     void each_shader_leg_draws_a_fresh_leg_seed()
     {
         QTemporaryDir tmp;
@@ -1564,11 +1574,21 @@ private Q_SLOTS:
         QVERIFY(target);
         target->setOpacity(1.0);
 
-        // The seed of the one live shader item, read while its leg runs.
-        auto liveSeed = [surface]() -> qreal {
+        // The seed of the one shader item, read while its leg runs, and a
+        // write of the sentinel to it between legs.
+        auto liveItem = [surface]() -> PhosphorRendering::ShaderEffect* {
             QList<PhosphorRendering::ShaderEffect*> effects;
             collectShaderEffects(surface->window()->contentItem(), effects);
-            return effects.size() == 1 ? effects.first()->legSeed() : -1.0;
+            return effects.size() == 1 ? effects.first() : nullptr;
+        };
+        auto liveSeed = [&liveItem]() -> qreal {
+            auto* item = liveItem();
+            return item ? item->legSeed() : -1.0;
+        };
+        auto setLiveSeed = [&liveItem](qreal seed) {
+            if (auto* item = liveItem()) {
+                item->setLegSeed(seed);
+            }
         };
 
         int hides = 0;
@@ -1576,24 +1596,34 @@ private Q_SLOTS:
             ++hides;
         });
         const qreal hideSeed = liveSeed();
-        QVERIFY2(hideSeed >= 0.0 && hideSeed < 1.0, "the attached hide leg must carry a seed in [0, 1)");
+        QVERIFY2(hideSeed > 0.0 && hideSeed < 1.0, "the attached hide leg must draw a seed in [0, 1)");
         QVERIFY(waitFor(
             [&hides] {
                 return hides == 1;
             },
             500));
         QVERIFY2(anim.hasParkedShaders(), "the hide leg must park its tower for the show to reuse");
+        setLiveSeed(0.0);
 
         int shows = 0;
         anim.beginShow(surface, target, [&shows]() {
             ++shows;
         });
         const qreal showSeed = liveSeed();
-        QVERIFY2(showSeed >= 0.0 && showSeed < 1.0, "the reused show leg must carry a seed in [0, 1)");
-        QVERIFY2(showSeed != hideSeed, "the reused leg must draw its own seed, not keep the parked one");
+        QVERIFY2(showSeed > 0.0 && showSeed < 1.0, "the reused show leg must draw a seed in [0, 1)");
+
+        // A hide that supersedes the running show restarts the progress, so
+        // it is a new leg and draws a new seed.
+        setLiveSeed(0.0);
+        int supersedingHides = 0;
+        anim.beginHide(surface, target, [&supersedingHides]() {
+            ++supersedingHides;
+        });
+        const qreal supersedingSeed = liveSeed();
+        QVERIFY2(supersedingSeed > 0.0 && supersedingSeed < 1.0, "the superseding hide leg must draw a seed in [0, 1)");
         QVERIFY(waitFor(
-            [&shows] {
-                return shows == 1;
+            [&supersedingHides] {
+                return supersedingHides == 1;
             },
             500));
 

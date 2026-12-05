@@ -103,12 +103,12 @@ struct alignas(16) BaseUniforms
     // struct size stays 672 bytes.
     int iIsReversed; // offset 660
 
-    // Per-leg random seed in [0, 1). The host draws a fresh value when a leg
-    // starts and holds it for the whole leg, so a pack that offsets a hash by
-    // it gets a new pattern on every play and a stable one within a play.
-    // SurfaceAnimator draws it on the daemon, and the kwin-effect pushes its
-    // default-block twin. Overlay and pointer hosts leave it 0. Carved out of
-    // the trailing std140 pad, like iIsReversed, so the struct stays 672 bytes.
+    // Per-leg random seed in [0, 1). An animation host draws a new value when
+    // a leg starts and holds it for the whole leg, so a pack that offsets a
+    // hash by it gets a new pattern on each play and a stable one during the
+    // play. Hosts with no legs leave it 0. Every value written here goes
+    // through clampLegSeed() below. Carved out of the trailing std140 pad, like
+    // iIsReversed, so the struct stays 672 bytes.
     float iLegSeed; // offset 664
     // Ditto: trailing pad zeroed by value-init (BaseUniformProfile's `m_u = {}`)
     // and covered by K_SCENE_HEADER. See the expanded `_pad_after_audioSpectrum`
@@ -175,6 +175,31 @@ static_assert(offsetof(BaseUniforms, iIsReversed) == 660,
               "BaseUniforms::iIsReversed must remain at std140 offset 660 (animation UBO contract)");
 static_assert(offsetof(BaseUniforms, iLegSeed) == 664,
               "BaseUniforms::iLegSeed must remain at std140 offset 664 (animation UBO contract)");
+
+/// The largest float below 1: the top of the [0, 1) range of iLegSeed.
+inline constexpr float kLegSeedMax = 0x1.fffffep-1f;
+
+/// @p seed held in the [0, 1) range of iLegSeed, at float precision.
+///
+/// The test runs on the double, before the cast, for two reasons. A double
+/// just below 1 rounds up to 1.0f, which the range excludes. And a value above
+/// the float range must never be cast. A NaN or a negative value gives 0, and
+/// -0.0 gives +0.0.
+constexpr float clampLegSeed(double seed) noexcept
+{
+    if (!(seed > 0.0)) {
+        return 0.0f;
+    }
+    if (seed >= static_cast<double>(kLegSeedMax)) {
+        return kLegSeedMax;
+    }
+    return static_cast<float>(seed);
+}
+
+static_assert(clampLegSeed(0.25) == 0.25f);
+static_assert(clampLegSeed(1.0) == kLegSeedMax);
+static_assert(clampLegSeed(-1.0) == 0.0f);
+static_assert(kLegSeedMax < 1.0f);
 
 /// UBO region offsets and sizes for partial updates (reduces GPU bandwidth).
 namespace UboRegions {

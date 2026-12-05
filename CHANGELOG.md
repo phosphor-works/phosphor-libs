@@ -50,8 +50,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
   animation uniform contract. It is the float at std140 offset 664 of `BaseUniforms`, in the pad after `iIsReversed`,
   so the block stays 672 bytes. `SurfaceAnimator` draws a fresh value for each leg, also when it reuses a parked
   shader item. `ShaderEffect` has a `legSeed` property that holds the value in [0, 1).
-  `AnimationShaderContract::drawLegSeed()` gives a host the same generator and range. A pack that offsets a hash by
-  the value gets a new pattern on each play and a stable pattern during the play.
+  `AnimationShaderContract::drawLegSeed()` gives a host the same generator and range, and
+  `PhosphorShaders::clampLegSeed()` holds the range for every writer. A leg that continues the visible motion of the
+  leg before it, such as a retarget, keeps that leg's value. A pack that offsets a hash by the value gets a new
+  pattern on each play and a stable pattern during the play.
   ([workspace#115](https://github.com/phosphor-works/workspace/issues/115))
 - phosphor-control: `ConfigPageController`, one generic page controller for a page whose settings are data: a list of
   `ConfigEntry` (anchor, group, key, section) over a `ConfigValueSource`. QML binds each setting by its anchor through

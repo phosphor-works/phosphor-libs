@@ -195,6 +195,7 @@ set(phosphoranimation_SRCS
     src/shaderprofile.cpp
     src/shaderprofiletree.cpp
     src/contract_pins.cpp
+    src/legseed.cpp
 
     # Layer animator (ex phosphor-animation-layer)
     src/surfaceanimator.cpp

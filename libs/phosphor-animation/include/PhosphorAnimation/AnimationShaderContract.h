@@ -3,12 +3,12 @@
 
 #pragma once
 
+#include <PhosphorAnimation/phosphoranimation_export.h>
 #include <PhosphorShaders/CustomParamsKey.h>
 
-#include <QRandomGenerator>
 #include <QString>
 
-#include <cmath>
+class QRandomGenerator;
 
 namespace PhosphorAnimationShaders {
 
@@ -302,30 +302,35 @@ inline constexpr const char* kIDate = "iDate";
 /// encode this rule once.
 inline constexpr const char* kIIsReversed = "iIsReversed";
 
-/// `float iLegSeed` is a per-leg random seed in [0, 1). The host draws a fresh
-/// value when a leg starts and holds it for the whole leg. On the kwin path a
-/// leg starts with a window transition install or supersession, a desktop
-/// switch, or a new scroll leg. On the daemon path it starts with a leg attach
-/// or a reused-item leg in `SurfaceAnimator`. A pack that wants a new random
-/// pattern on every play, but a stable one within a play, offsets its hash
-/// input by this value. Packs that do not read it are unaffected, and the
-/// linker drops the uniform.
+/// `float iLegSeed` is a per-leg random seed in [0, 1). A pack that wants a
+/// new random pattern on each play, and a stable one during the play, offsets
+/// its hash input by this value.
 ///
-/// Daemon: `BaseUniforms::iLegSeed` at UBO offset 664, carved out of the pad
-/// after iIsReversed. Overlay and pointer hosts leave it 0. Draw the value
-/// with `drawLegSeed()` so both runtimes use one generator and one range.
+/// When a host draws a value:
+///   - A leg that starts its progress from the beginning draws a new value
+///     with `drawLegSeed()`. A leg that supersedes another one and restarts
+///     its progress is a new leg.
+///   - A leg that continues the visible motion of the leg before it keeps that
+///     leg's value. This includes a retarget to a new end point and a leg that
+///     resumes the progress of the leg it replaces.
+///   - The value stays the same for the whole leg.
+/// `SurfaceAnimator` draws one value for each leg that it runs. Hosts with no
+/// legs leave it 0.
+///
+/// A UBO host writes it to `BaseUniforms::iLegSeed` at offset 664, in the pad
+/// after iIsReversed. A host with default-block uniforms sets the uniform with
+/// this name. On such a host the linker removes the uniform from a pack that
+/// does not read it.
 inline constexpr const char* kILegSeed = "iLegSeed";
 
-/// A fresh `iLegSeed` value, uniform in [0, 1) at float precision.
-///
-/// `QRandomGenerator::generateDouble()` returns [0, 1) as a double, but the
-/// cast to float rounds the top of that range up to exactly 1.0f, which the
-/// contract excludes. The clamp keeps the half-open range the packs rely on.
-inline float drawLegSeed()
-{
-    const float seed = static_cast<float>(QRandomGenerator::global()->generateDouble());
-    return seed < 1.0f ? seed : std::nextafter(1.0f, 0.0f);
-}
+/// A new `iLegSeed` value from @p generator, uniform in [0, 1) at float
+/// precision. `PhosphorShaders::clampLegSeed` holds the range, because a
+/// double just below 1 rounds up to 1.0f when it is cast to float.
+PHOSPHORANIMATION_EXPORT float drawLegSeed(QRandomGenerator& generator);
+
+/// A new `iLegSeed` value from `QRandomGenerator::global()`. Every host draws
+/// with this function, so every host uses one generator and one range.
+PHOSPHORANIMATION_EXPORT float drawLegSeed();
 
 /// `vec4 iSurfaceScreenPos` — the shader surface's position plus the
 /// host screen dimensions, both in logical pixels.

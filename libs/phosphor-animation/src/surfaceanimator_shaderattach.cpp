@@ -672,8 +672,9 @@ ShaderAttachResult attachShaderToAnchor(QQuickItem* target,
     // it and rely on the iTime flip alone to auto-mirror; matrix and
     // future asymmetric shaders branch on this.
     shaderItem->setIsReversed(!isShowLeg);
-    // A fresh iLegSeed for every leg, so a pack that offsets its hash by it
-    // draws a new pattern on each play. Same generator as the kwin path.
+    // A new iLegSeed for every leg, so a pack that offsets its hash by it
+    // draws a new pattern on each play. drawLegSeed() is the generator that
+    // every host uses.
     shaderItem->setLegSeed(PhosphorAnimationShaders::AnimationShaderContract::drawLegSeed());
 
     const QVariantMap translated =
