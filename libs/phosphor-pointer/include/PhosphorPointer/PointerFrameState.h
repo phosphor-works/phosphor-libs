@@ -38,15 +38,19 @@ struct PHOSPHORPOINTER_EXPORT PointerFrameState
     double filteredSpeed = 0.0;
 
     /// Last press: position, seconds since (`kNeverSeconds` when none),
-    /// button code (1 left, 2 right, 3 middle, 0 none).
+    /// button code (1 left, 2 right, 3 middle, 0 none), and its seed: a
+    /// random value in [0, 1) that `PhosphorShaders::drawLegSeed()` drew for
+    /// this press, 0 when none. It stays the same until the next press.
     QPointF pressPos;
     double pressSecondsSince = PointerShaderContract::kNeverSeconds;
     int pressButton = 0;
+    float pressSeed = 0.0f;
 
     /// Last release, same shape.
     QPointF releasePos;
     double releaseSecondsSince = PointerShaderContract::kNeverSeconds;
     int releaseButton = 0;
+    float releaseSeed = 0.0f;
 
     /// Pressed-button bitmask (1 left, 2 right, 4 middle).
     int buttons = 0;

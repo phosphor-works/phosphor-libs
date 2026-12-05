@@ -4,6 +4,7 @@
 #include <PhosphorPointer/PointerUniformExtension.h>
 
 #include <PhosphorPointer/PointerShaderContract.h>
+#include <PhosphorShaders/BaseUniforms.h>
 
 #include <QMutexLocker>
 
@@ -88,12 +89,14 @@ void PointerUniformExtension::setCursorRectLocked(const QRectF& rect)
                   static_cast<float>(rect.width()), static_cast<float>(rect.height()));
 }
 
-void PointerUniformExtension::setFlagsLocked(bool hasSprite, double scale)
+void PointerUniformExtension::setFlagsLocked(bool hasSprite, double scale, float pressSeed, float releaseSeed)
 {
-    // Both flag lanes in one write: the sprite flag from the frame, the reach
-    // from the pack, scaled by the frame's canvas scale.
+    // Every flag lane in one write: the sprite flag from the frame, the reach
+    // from the pack, scaled by the frame's canvas scale, and the seeds of the
+    // last press and release.
     const float s = scale > 0.0 ? static_cast<float>(scale) : 1.0f;
-    setVec4Locked(m_data.uPointerFlags, hasSprite ? 1.0f : 0.0f, static_cast<float>(m_reachLogicalPx) * s, 0.0f, 0.0f);
+    setVec4Locked(m_data.uPointerFlags, hasSprite ? 1.0f : 0.0f, static_cast<float>(m_reachLogicalPx) * s,
+                  PhosphorShaders::clampLegSeed(pressSeed), PhosphorShaders::clampLegSeed(releaseSeed));
 }
 
 void PointerUniformExtension::setTrailLocked(std::span<const QVector4D> trail)
@@ -154,8 +157,10 @@ void PointerUniformExtension::setCursorRect(const QRectF& rect)
 void PointerUniformExtension::setHasCursorSprite(bool has)
 {
     QMutexLocker lock(&m_mutex);
-    // .y is the reach, owned by setReachLogicalPx / apply — keep it.
-    setVec4Locked(m_data.uPointerFlags, has ? 1.0f : 0.0f, m_data.uPointerFlags[1], 0.0f, 0.0f);
+    // .y is the reach, owned by setReachLogicalPx / apply, and .zw the seeds,
+    // owned by apply — keep them.
+    setVec4Locked(m_data.uPointerFlags, has ? 1.0f : 0.0f, m_data.uPointerFlags[1], m_data.uPointerFlags[2],
+                  m_data.uPointerFlags[3]);
 }
 
 void PointerUniformExtension::setReachLogicalPx(double reach)
@@ -165,8 +170,8 @@ void PointerUniformExtension::setReachLogicalPx(double reach)
     // Re-derive the device value against the scale already in the state lane
     // so a reach change lands this frame rather than on the next apply.
     const float scale = m_data.uPointerState[2] > 0.0f ? m_data.uPointerState[2] : 1.0f;
-    setVec4Locked(m_data.uPointerFlags, m_data.uPointerFlags[0], static_cast<float>(m_reachLogicalPx) * scale, 0.0f,
-                  0.0f);
+    setVec4Locked(m_data.uPointerFlags, m_data.uPointerFlags[0], static_cast<float>(m_reachLogicalPx) * scale,
+                  m_data.uPointerFlags[2], m_data.uPointerFlags[3]);
 }
 
 void PointerUniformExtension::setTrail(std::span<const QVector4D> trail)
@@ -186,7 +191,7 @@ void PointerUniformExtension::apply(const PointerFrameState& state)
     setReleaseLocked(state.releasePos, state.releaseSecondsSince, state.releaseButton);
     setStateLocked(state.buttons, state.idleSeconds, state.scale);
     setCursorRectLocked(state.cursorRect);
-    setFlagsLocked(state.hasSprite, state.scale);
+    setFlagsLocked(state.hasSprite, state.scale, state.pressSeed, state.releaseSeed);
     const int count = std::clamp(state.trailCount, 0, PointerShaderContract::kMaxTrailPoints);
     setTrailLocked(std::span<const QVector4D>(state.trail.data(), static_cast<size_t>(count)));
 }

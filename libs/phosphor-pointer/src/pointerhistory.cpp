@@ -3,6 +3,8 @@
 
 #include <PhosphorPointer/PointerHistory.h>
 
+#include <PhosphorShaders/BaseUniforms.h>
+
 #include <QLineF>
 #include <QVector2D>
 #include <QVector4D>
@@ -331,6 +333,8 @@ void PointerHistory::noteButtons(Qt::MouseButtons now, Qt::MouseButtons before, 
         m_pressPos = devicePx;
         m_pressMs = nowMs;
         m_pressButton = buttonCode(pressed);
+        // Each press is a new event: a new seed, for every pass that sees it.
+        m_pressSeed = drawSeed();
         m_hasPress = true;
     }
     const Qt::MouseButton released = firstOf(before & ~now);
@@ -338,6 +342,7 @@ void PointerHistory::noteButtons(Qt::MouseButtons now, Qt::MouseButtons before, 
         m_releasePos = devicePx;
         m_releaseMs = nowMs;
         m_releaseButton = buttonCode(released);
+        m_releaseSeed = drawSeed();
         m_hasRelease = true;
     }
     m_buttonsMask = buttonsMask(now);
@@ -367,11 +372,13 @@ PointerFrameState PointerHistory::frameState(qint64 nowMs, double scale) const
         s.pressPos = m_pressPos;
         s.pressSecondsSince = std::max(0.0, secondsBetween(nowMs, m_pressMs));
         s.pressButton = m_pressButton;
+        s.pressSeed = m_pressSeed;
     }
     if (m_hasRelease) {
         s.releasePos = m_releasePos;
         s.releaseSecondsSince = std::max(0.0, secondsBetween(nowMs, m_releaseMs));
         s.releaseButton = m_releaseButton;
+        s.releaseSeed = m_releaseSeed;
     }
     if (m_hasMotion) {
         s.idleSeconds = std::max(0.0, secondsBetween(nowMs, m_lastMotionMs));
@@ -472,11 +479,24 @@ QRectF PointerHistory::damageRect(double reachDevicePx, qint64 nowMs, double tra
 
 void PointerHistory::reset()
 {
-    // The window is host configuration, not pointer state: a reset on an
-    // output crossing must not drop the sampler back to the 8 ms floor.
+    // The window and the seed generator are host configuration, not pointer
+    // state: a reset on an output crossing must not drop the sampler back to
+    // the 8 ms floor, nor a reference render back to the global generator.
     const double trail = m_trailSeconds;
+    std::optional<QRandomGenerator> generator = std::move(m_seedGenerator);
     *this = PointerHistory();
     setTrailSeconds(trail);
+    m_seedGenerator = std::move(generator);
+}
+
+void PointerHistory::setSeedGenerator(quint32 seed)
+{
+    m_seedGenerator.emplace(seed);
+}
+
+float PointerHistory::drawSeed()
+{
+    return m_seedGenerator ? PhosphorShaders::drawLegSeed(*m_seedGenerator) : PhosphorShaders::drawLegSeed();
 }
 
 } // namespace PhosphorPointerShaders

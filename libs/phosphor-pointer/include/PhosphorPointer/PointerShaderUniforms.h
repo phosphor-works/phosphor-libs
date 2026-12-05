@@ -46,7 +46,9 @@ struct alignas(16) PointerUniformsTail
     /// Cursor sprite rect in canvas px (x, y, w, h), hotspot applied.
     float uCursorRect[4]; // vec4: 16 bytes at tail offset 64, UBO offset 736
 
-    /// .x = 1 when uCursorSprite is bound, .yzw reserved 0.
+    /// .x = 1 when uCursorSprite is bound, .y the reach in device px, .z the
+    /// seed of the last press, .w the seed of the last release (each in
+    /// [0, 1), 0 when none; see PointerFrameState::pressSeed).
     float uPointerFlags[4]; // vec4: 16 bytes at tail offset 80, UBO offset 752
 
     /// Newest first: .xy canvas px, .z age seconds, .w speed at the sample.
