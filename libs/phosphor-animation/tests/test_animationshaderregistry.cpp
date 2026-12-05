@@ -14,7 +14,7 @@
 #include <QJsonObject>
 #include <QLoggingCategory>
 #include <QRegularExpression>
-#include <QSet>
+#include <QRandomGenerator>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -625,19 +625,25 @@ private Q_SLOTS:
                  QFileInfo(QDir(effDir).filePath(QStringLiteral("atlas.png"))).canonicalFilePath());
     }
 
-    /// drawLegSeed() stays in the half-open [0, 1) range the contract promises.
-    /// It must also vary, because a host that called it once and cached the
-    /// value would hand every leg the same pattern.
-    void testDrawLegSeedIsHalfOpenAndVaries()
+    /// drawLegSeed() takes its value from the generator and holds it in [0, 1).
+    /// Two generators with one seed give the same values, so the draw has no
+    /// state of its own, and consecutive draws differ, so a host that draws at
+    /// each leg start gets a new value.
+    void testDrawLegSeedIsHalfOpenAndFollowsTheGenerator()
     {
         using PhosphorAnimationShaders::AnimationShaderContract::drawLegSeed;
-        QSet<float> seen;
-        for (int i = 0; i < 4096; ++i) {
-            const float seed = drawLegSeed();
+        QRandomGenerator a(115);
+        QRandomGenerator b(115);
+        float previous = -1.0f;
+        for (int i = 0; i < 256; ++i) {
+            const float seed = drawLegSeed(a);
             QVERIFY2(seed >= 0.0f && seed < 1.0f, qPrintable(QString::number(double(seed))));
-            seen.insert(seed);
+            QCOMPARE(drawLegSeed(b), seed);
+            QVERIFY(seed != previous);
+            previous = seed;
         }
-        QVERIFY2(seen.size() > 4000, "4096 draws must give nearly 4096 distinct seeds");
+        const float global = drawLegSeed();
+        QVERIFY(global >= 0.0f && global < 1.0f);
     }
 };
 

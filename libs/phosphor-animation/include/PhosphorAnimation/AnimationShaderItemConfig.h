@@ -30,9 +30,9 @@ namespace PhosphorAnimationLayer {
 /// hot-reload propagates disabled features (multipass, wallpaper, depth)
 /// onto a reused item instead of leaving stale state.
 ///
-/// Per-leg state — `iTime`, `isReversed`, translated parameters, geometry,
-/// the uniform extension — is NOT this function's concern; the caller
-/// threads those through separately, as the animator does.
+/// Per-leg state — `iTime`, `isReversed`, `legSeed`, translated parameters,
+/// geometry, the uniform extension — is NOT this function's concern; the
+/// caller threads those through separately, as the animator does.
 PHOSPHORANIMATION_EXPORT void applyEffectStaticConfig(PhosphorRendering::ShaderEffect* shaderItem,
                                                       const PhosphorAnimationShaders::AnimationShaderEffect& effect,
                                                       const QStringList& shaderIncludePaths);
