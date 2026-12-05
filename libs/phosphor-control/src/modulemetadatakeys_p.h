@@ -107,10 +107,12 @@ inline constexpr Key Extension[] = {
     {QLatin1String("Name"), Localizable::String},
     {QLatin1String("Keywords"), Localizable::List},
     {QLatin1String("Order")},
+    {QLatin1String("Anchors")},
 };
 
 inline constexpr Key SearchEntry[] = {
     {QLatin1String("Page")},
+    {QLatin1String("Extension")},
     {QLatin1String("Anchor")},
     {QLatin1String("Kind")},
     {QLatin1String("Title"), Localizable::String},

@@ -370,6 +370,41 @@ private Q_SLOTS:
         QCOMPARE(json.value(QStringLiteral("Name[fr_Latn]")).toString(), used ? QStringLiteral("Bonjour") : QString());
     }
 
+    /// With --unfinished, an unfinished translation that is not empty is
+    /// used too, as lrelease ships it by default. An empty one, and a
+    /// vanished or obsolete one, are still not used.
+    void usesUnfinishedTranslationsWhenAsked_data()
+    {
+        QTest::addColumn<QByteArray>("translation");
+        QTest::addColumn<QString>("expected");
+        QTest::newRow("finished") << QByteArray("<translation>Bonjour</translation>") << QStringLiteral("Bonjour");
+        QTest::newRow("unfinished") << QByteArray("<translation type=\"unfinished\">Bonjour</translation>")
+                                    << QStringLiteral("Bonjour");
+        QTest::newRow("unfinished and empty")
+            << QByteArray("<translation type=\"unfinished\"></translation>") << QString();
+        QTest::newRow("vanished") << QByteArray("<translation type=\"vanished\">Bonjour</translation>") << QString();
+        QTest::newRow("obsolete") << QByteArray("<translation type=\"obsolete\">Bonjour</translation>") << QString();
+    }
+
+    void usesUnfinishedTranslationsWhenAsked()
+    {
+        QFETCH(QByteArray, translation);
+        QFETCH(QString, expected);
+        QString source;
+        QVERIFY(write(QStringLiteral("m.json"), ValidMetadata, &source));
+        QString ts;
+        QVERIFY(write(QStringLiteral("m_fr.ts"),
+                      "<TS version=\"2.1\" language=\"fr\"><context><name>PhosphorControlModule</name><message>"
+                      "<source>Hello</source>"
+                          + translation + "</message></context></TS>",
+                      &ts));
+        const QString out = m_dir->filePath(QStringLiteral("out.json"));
+        const QString outcome = run(0, {QStringLiteral("--unfinished"), QStringLiteral("localize"), source, out, ts});
+        QVERIFY2(outcome.isEmpty(), qPrintable(outcome));
+        const QJsonObject json = QJsonDocument::fromJson(read(out).toUtf8()).object();
+        QCOMPARE(json.value(QStringLiteral("Name[fr_Latn]")).toString(), expected);
+    }
+
     void readsMessagesItDoesNotUse_data()
     {
         QTest::addColumn<QByteArray>("other");

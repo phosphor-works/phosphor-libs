@@ -1,0 +1,8 @@
+{
+    "Id": "builtin", "ApiVersion": 1, "Name": "Translated",
+    "Pages": [ { "Id": "general", "Name": "Translated", "Anchors": ["speed"] } ],
+    "Extensions": [ { "Id": "panel", "Target": "other:main", "Slot": "top", "Name": "Translated",
+                      "Anchors": ["pointer"] } ],
+    "Search": [ { "Page": "general", "Anchor": "speed", "Title": "Speed", "Keywords": ["fast"] },
+                { "Extension": "panel", "Anchor": "pointer", "Title": "Pointer speed" } ]
+}

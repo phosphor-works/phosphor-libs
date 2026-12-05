@@ -3064,6 +3064,14 @@ private Q_SLOTS:
         QVERIFY(!findResult(search, QStringLiteral("ext-word"), QStringLiteral("good:general"),
                             QStringLiteral("extender2:aaa"))
                      .isEmpty());
+        // A row of an extension, on the page the extension is on, at its
+        // anchor scoped by the module, by its title and by its keywords.
+        const QVariantMap row = findResult(search, QStringLiteral("Extension row"), QStringLiteral("good:general"),
+                                           QStringLiteral("extender2:row"));
+        QCOMPARE(row.value(QStringLiteral("kind")).toInt(), static_cast<int>(SearchEntry::Kind::Setting));
+        QVERIFY(!findResult(search, QStringLiteral("row-word"), QStringLiteral("good:general"),
+                            QStringLiteral("extender2:row"))
+                     .isEmpty());
         // Neither an inactive extension, aimed at a module that is not
         // installed, nor a refused one, on a page that is.
         QVERIFY(

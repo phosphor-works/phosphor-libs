@@ -558,8 +558,8 @@ private Q_SLOTS:
 
     void aSectionIsASearchAnchorOnItsPage()
     {
-        // A page's reveal registry, as plasmazones' SettingsFlickable has
-        // one, with a slot inside the page.
+        // A page's reveal registry, as an app's scrolling page has one,
+        // with a slot inside the page.
         m_listed = {section(QStringLiteral("extender:ok"), QStringLiteral("Section.qml")),
                     failed(QStringLiteral("extender:broken"), QStringLiteral("it failed to load"))};
         AnchorLog log;

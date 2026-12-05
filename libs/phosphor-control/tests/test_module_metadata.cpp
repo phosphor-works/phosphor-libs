@@ -525,6 +525,42 @@ private Q_SLOTS:
         QVERIFY2(errors.isEmpty(), qPrintable(errors.join(QLatin1Char('\n'))));
     }
 
+    /// A search entry can be a row of a section that the module adds to the
+    /// page of another module: it names the extension in place of a page,
+    /// and one of the anchors that the extension lists.
+    void parsesSearchEntriesOfAnExtension()
+    {
+        QJsonObject object;
+        QVERIFY(json(R"({
+            "Id": "m", "Name": "M",
+            "Pages": [ { "Id": "p", "Name": "P", "Anchors": ["speed"] } ],
+            "Extensions": [ { "Id": "panel", "Target": "o:main", "Slot": "top", "Name": "Panel",
+                              "Anchors": ["speed", "size"] } ],
+            "Search": [ { "Extension": "panel", "Anchor": "speed", "Title": "Speed", "Title[de]": "Tempo",
+                          "AdvancedOnly": true },
+                        { "Page": "p", "Anchor": "speed", "Title": "Speed" },
+                        { "Extension": "panel", "Anchor": "size", "Kind": "Section", "Title": "Size" } ] })",
+                     &object));
+        QStringList errors;
+        QStringList warnings;
+        const ModuleMetadata metadata =
+            ModuleMetadata::parse(object, QLocale(QStringLiteral("de_DE")), &errors, &warnings);
+        QVERIFY2(errors.isEmpty(), qPrintable(errors.join(QLatin1Char('\n'))));
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QLatin1Char('\n'))));
+        QCOMPARE(metadata.extensions.at(0).anchors, (QStringList{QStringLiteral("speed"), QStringLiteral("size")}));
+        QCOMPARE(metadata.search.size(), 3);
+        const ModuleSearchEntryMetadata& row = metadata.search.at(0);
+        QCOMPARE(row.extension, QStringLiteral("panel"));
+        QVERIFY(row.page.isEmpty());
+        QCOMPARE(row.anchor, QStringLiteral("speed"));
+        QCOMPARE(row.title, QStringLiteral("Tempo"));
+        QVERIFY(row.advancedOnly);
+        // The same anchor and title on a page of the module is another entry.
+        QCOMPARE(metadata.search.at(1).page, QStringLiteral("p"));
+        QVERIFY(metadata.search.at(1).extension.isEmpty());
+        QVERIFY(metadata.search.at(2).section);
+    }
+
     void reportsEveryProblem_data()
     {
         QTest::addColumn<QByteArray>("text");
@@ -977,6 +1013,48 @@ private Q_SLOTS:
                  "Search": [ { "Page": "a", "Anchor": "x", "Title": "T" } ] })",
             QStringLiteral("in or under a loop of local parents"), 2);
         // A localizable key is required on its base value: one with only
+        // The rows of an extension. The page list and the extension are
+        // valid in each row, so the fault is the only one.
+        row("extension anchor twice",
+            R"({ "Id": "m", "Name": "M", "Pages": [ { "Id": "p", "Name": "P" } ],
+                 "Extensions": [ { "Id": "e", "Target": "o:p", "Slot": "top", "Name": "E",
+                                   "Anchors": ["a", "a"] } ] })",
+            QStringLiteral("anchor a is listed twice"));
+        row("bad extension anchor",
+            R"({ "Id": "m", "Name": "M", "Pages": [ { "Id": "p", "Name": "P" } ],
+                 "Extensions": [ { "Id": "e", "Target": "o:p", "Slot": "top", "Name": "E",
+                                   "Anchors": ["a b"] } ] })",
+            QStringLiteral("anchor a b must match"));
+        row("extension anchor is an extension id",
+            R"({ "Id": "m", "Name": "M", "Pages": [ { "Id": "p", "Name": "P" } ],
+                 "Extensions": [ { "Id": "e", "Target": "o:p", "Slot": "top", "Name": "E", "Anchors": ["f"] },
+                                 { "Id": "f", "Target": "o:p", "Slot": "top", "Name": "F" } ] })",
+            QStringLiteral("anchor f is the id of an extension"));
+        row("extension anchor in two extensions",
+            R"({ "Id": "m", "Name": "M", "Pages": [ { "Id": "p", "Name": "P" } ],
+                 "Extensions": [ { "Id": "e", "Target": "o:p", "Slot": "top", "Name": "E", "Anchors": ["a"] },
+                                 { "Id": "f", "Target": "o:q", "Slot": "top", "Name": "F", "Anchors": ["a"] } ] })",
+            QStringLiteral("anchor a is also an anchor of extension e"));
+        row("search entry on a page and an extension",
+            R"({ "Id": "m", "Name": "M", "Pages": [ { "Id": "p", "Name": "P", "Anchors": ["a"] } ],
+                 "Extensions": [ { "Id": "e", "Target": "o:p", "Slot": "top", "Name": "E", "Anchors": ["a"] } ],
+                 "Search": [ { "Page": "p", "Extension": "e", "Anchor": "a", "Title": "A" } ] })",
+            QStringLiteral("has both \"Page\" and \"Extension\""));
+        row("search entry on an undeclared extension",
+            R"({ "Id": "m", "Name": "M", "Pages": [ { "Id": "p", "Name": "P" } ],
+                 "Search": [ { "Extension": "e", "Anchor": "a", "Title": "A" } ] })",
+            QStringLiteral("is on extension e, which the module does not declare"));
+        row("search entry on an anchor its extension does not list",
+            R"({ "Id": "m", "Name": "M", "Pages": [ { "Id": "p", "Name": "P" } ],
+                 "Extensions": [ { "Id": "e", "Target": "o:p", "Slot": "top", "Name": "E", "Anchors": ["a"] } ],
+                 "Search": [ { "Extension": "e", "Anchor": "b", "Title": "B" } ] })",
+            QStringLiteral("names anchor b, which extension e does not list"));
+        row("extension search entry twice",
+            R"({ "Id": "m", "Name": "M", "Pages": [ { "Id": "p", "Name": "P" } ],
+                 "Extensions": [ { "Id": "e", "Target": "o:p", "Slot": "top", "Name": "E", "Anchors": ["a"] } ],
+                 "Search": [ { "Extension": "e", "Anchor": "a", "Title": "A" },
+                             { "Extension": "e", "Anchor": "a", "Title": "A" } ] })",
+            QStringLiteral("search entry extension e#a titled A is declared twice"));
         // a translation would be refused in every other locale.
         row("name only translated", R"({ "Id": "m", "Name[de]": "M", "Pages": [ { "Id": "p", "Name": "P" } ] })",
             QStringLiteral("\"Name\" is missing"));

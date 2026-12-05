@@ -254,6 +254,11 @@ public:
 
         for (const Module* module : std::as_const(modules)) {
             for (const ModuleSearchEntryMetadata& item : module->metadata.search) {
+                // A row of a section on another module's page goes with
+                // that section, below.
+                if (!item.extension.isEmpty()) {
+                    continue;
+                }
                 SearchEntry entry;
                 entry.kind = item.section ? SearchEntry::Kind::Section : SearchEntry::Kind::Setting;
                 entry.pageId = pageId(module->metadata.id, item.page);
@@ -287,6 +292,23 @@ public:
                     entry.title = active.name;
                     entry.keywords = declared ? declared->keywords : QStringList();
                     place(std::move(entry));
+                    if (!module) {
+                        continue;
+                    }
+                    // The rows of the section, at their scoped anchors.
+                    for (const ModuleSearchEntryMetadata& item : module->metadata.search) {
+                        if (item.extension != active.localId) {
+                            continue;
+                        }
+                        SearchEntry row;
+                        row.kind = item.section ? SearchEntry::Kind::Section : SearchEntry::Kind::Setting;
+                        row.pageId = it.key();
+                        row.anchor = pageId(active.moduleId, item.anchor);
+                        row.title = item.title;
+                        row.keywords = item.keywords;
+                        row.advancedOnly = item.advancedOnly;
+                        place(std::move(row));
+                    }
                 }
             }
         }

@@ -82,6 +82,14 @@ target_compile_definitions(test_module_metadata_tool PRIVATE
     PHOSPHOR_CONTROL_METADATA_TOOL="$<TARGET_FILE:phosphor-control-metadata>")
 add_dependencies(test_module_metadata_tool phosphor-control-metadata)
 
+# A module built into an app: the generated metadata is a resource of the
+# test, not a plugin's embedded metadata.
+phosphorcontrol_add_test(test_builtin_module)
+phosphor_add_control_module_metadata(test_builtin_module
+    METADATA ${CMAKE_CURRENT_SOURCE_DIR}/builtin_module/metadata.json
+    TS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/fake_module/translated_de.ts
+    RESOURCE /phosphor-control-test/modules/builtin.json)
+
 # ─── Control module fixtures ───────────────────────────────────────────────────
 #
 # A STATIC build cannot host control modules (see PHOSPHOR_CONTROL_BUILD_SHARED):
@@ -375,7 +383,8 @@ phosphorcontrol_add_fake_module(extender2 MODE 0 METADATA [=[{
     "Id": "extender2", "ApiVersion": 1, "Name": "Extender Two",
     "Pages": [ { "Id": "own", "Name": "Own" } ],
     "Extensions": [ { "Id": "aaa", "Target": "good:general", "Slot": "top", "Name": "Aaa",
-                      "Keywords": ["ext-word"] } ] }]=])
+                      "Keywords": ["ext-word"], "Anchors": ["row"] } ],
+    "Search": [ { "Extension": "aaa", "Anchor": "row", "Title": "Extension row", "Keywords": ["row-word"] } ] }]=])
 # Its id is taken by an application page in the test, so it is never placed,
 # and its extension must not reach good:general.
 phosphorcontrol_add_fake_module(clashext MODE 0 METADATA [=[{

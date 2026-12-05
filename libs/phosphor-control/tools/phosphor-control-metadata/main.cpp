@@ -7,7 +7,7 @@
 //   phosphor-control-metadata strings  <metadata.json> <out.cpp>
 //       The translatable strings as QT_TRANSLATE_NOOP calls in context
 //       "PhosphorControlModule", for lupdate. Not compiled.
-//   phosphor-control-metadata localize <metadata.json> <out.json> [<file.ts>...]
+//   phosphor-control-metadata [--unfinished] localize <metadata.json> <out.json> [<file.ts>...]
 //       The metadata with `Key[<lang>]` added for every string a catalog
 //       translates, which is what the module embeds.
 //   phosphor-control-metadata anchors  <metadata.json> <out.json>
@@ -25,7 +25,9 @@
 // localize reads only finished translations in context "PhosphorControlModule". A
 // translation lrelease would ship anyway (an unfinished one, unless lrelease
 // runs with -nounfinished) is not in the metadata, so a module that wants its
-// pages and its sidebar entry to agree passes -nounfinished to lrelease.
+// pages and its sidebar entry to agree passes -nounfinished to lrelease. With
+// --unfinished, localize also reads an unfinished translation that is not
+// empty, as lrelease does by default, for a module whose catalogs ship that way.
 //
 // A catalog's `language` is read with '-' turned into '_'. Its translations
 // go under the language and its script (`Name[de_Latn]` for a de_DE catalog,
@@ -168,9 +170,13 @@ void forEachField(QJsonObject& root, const std::function<void(QJsonObject&, cons
                 continue;
             }
             QJsonObject object = array.at(i).toObject();
+            // A search entry has no id: it is named by its page, or by its
+            // extension, and its anchor.
+            const QString on = object.contains(QLatin1String("Extension"))
+                ? QStringLiteral("extension ") + object.value(QLatin1String("Extension")).toString()
+                : object.value(QLatin1String("Page")).toString();
             const QString id = object.value(QLatin1String("Id"))
-                                   .toString(object.value(QLatin1String("Page")).toString() + QLatin1Char('#')
-                                             + object.value(QLatin1String("Anchor")).toString());
+                                   .toString(on + QLatin1Char('#') + object.value(QLatin1String("Anchor")).toString());
             visitKeys(object, list.keys, QString(list.label) + QStringLiteral(" \"") + id + QLatin1Char('"'));
             array.replace(i, object);
         }
@@ -317,7 +323,7 @@ QString elementText(QXmlStreamReader& xml, bool* plain)
     return text;
 }
 
-std::optional<Catalog> readCatalog(const QString& path)
+std::optional<Catalog> readCatalog(const QString& path, bool unfinished)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
@@ -359,8 +365,9 @@ std::optional<Catalog> readCatalog(const QString& path)
                 usable = usable && elementText(xml, &plain).isEmpty();
             } else if (name == QLatin1String("translation")) {
                 // Finished only: an unfinished, vanished or obsolete one has
-                // a type.
-                usable = usable && xml.attributes().value(QLatin1String("type")).isEmpty();
+                // a type. With --unfinished, an unfinished one too.
+                const auto type = xml.attributes().value(QLatin1String("type"));
+                usable = usable && (type.isEmpty() || (unfinished && type == QLatin1String("unfinished")));
                 bool plain = true;
                 translation = elementText(xml, &plain);
                 usable = usable && plain;
@@ -495,11 +502,11 @@ QStringList handWrittenKeys(const Keyed& entry)
     return keys;
 }
 
-bool localize(QJsonObject root, const QStringList& tsFiles, const QString& out)
+bool localize(QJsonObject root, const QStringList& tsFiles, const QString& out, bool unfinished)
 {
     std::vector<Catalog> catalogs;
     for (const QString& path : tsFiles) {
-        std::optional<Catalog> catalog = readCatalog(path);
+        std::optional<Catalog> catalog = readCatalog(path, unfinished);
         if (!catalog) {
             return false;
         }
@@ -633,6 +640,10 @@ int main(int argc, char* argv[])
     const QCommandLineOption allowInvalid(QStringLiteral("allow-invalid"),
                                           QStringLiteral("Do not fail on invalid metadata (test fixtures)."));
     parser.addOption(allowInvalid);
+    const QCommandLineOption unfinished(
+        QStringLiteral("unfinished"),
+        QStringLiteral("localize: also use unfinished translations, as lrelease does without -nounfinished."));
+    parser.addOption(unfinished);
     parser.addPositionalArgument(QStringLiteral("command"), QStringLiteral("strings, localize or anchors"));
     parser.addPositionalArgument(QStringLiteral("metadata"), QStringLiteral("The module's metadata.json"));
     parser.addPositionalArgument(QStringLiteral("output"), QStringLiteral("The file to write"));
@@ -676,7 +687,7 @@ int main(int argc, char* argv[])
         for (const QString& warning : std::as_const(warnings)) {
             warn(QStringLiteral("%1: %2").arg(source, warning));
         }
-        ok = localize(root, args.mid(3), output);
+        ok = localize(root, args.mid(3), output, parser.isSet(unfinished));
     } else {
         ok = anchors(metadata, output);
     }
