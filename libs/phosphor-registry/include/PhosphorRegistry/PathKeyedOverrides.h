@@ -16,7 +16,7 @@ namespace PhosphorRegistry {
  * a map of per-key overrides, the order they were added in, and the handful of
  * mutators and accessors over both. All FOUR assignment trees hold one of these now
  * and forward to it: `PhosphorAnimationShaders::ShaderProfileTree`,
- * `PhosphorSurfaceShaders::DecorationProfileTree`, `PlasmaZones::OverlayShaderTree`
+ * `PhosphorSurfaceShaders::DecorationProfileTree`, an app's overlay shader tree
  * and `PhosphorAnimation::ProfileTree`, the motion tree, which was the last to
  * convert.
  *

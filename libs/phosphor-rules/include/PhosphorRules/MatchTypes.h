@@ -52,7 +52,7 @@ enum class Field : int {
     PositionX = 27,
     PositionY = 28,
     CaptionNormal = 29,
-    // ── PlasmaZones extension fields [30, 33] ────────────────────────────
+    // ── Placement extension fields [30, 33] ──────────────────────────────
     IsFloating = 30, ///< floated out of tiling (any placement engine)
     IsSnapped = 31, ///< occupies a snap zone
     Zone = 32, ///< the snap zone's UUID the window occupies
@@ -246,7 +246,7 @@ inline constexpr FieldDescriptor kFieldTable[] = {
     {Field::PositionX, QLatin1StringView("positionX"), FieldType::Int, FieldSource::Window},
     {Field::PositionY, QLatin1StringView("positionY"), FieldType::Int, FieldSource::Window},
     {Field::CaptionNormal, QLatin1StringView("captionNormal"), FieldType::String, FieldSource::Window},
-    // [30, 33] — PlasmaZones extension fields
+    // [30, 33] — placement extension fields
     {Field::IsFloating, QLatin1StringView("isFloating"), FieldType::Bool, FieldSource::Window},
     {Field::IsSnapped, QLatin1StringView("isSnapped"), FieldType::Bool, FieldSource::Window},
     {Field::Zone, QLatin1StringView("zone"), FieldType::String, FieldSource::Window},
@@ -257,7 +257,7 @@ inline constexpr FieldDescriptor kFieldTable[] = {
     // context resolution — which is what lets a per-mode rule participate in
     // the gap cascade and pass the context-action compatibility check.
     // The effect-side WINDOW query re-stamps ModeToken::Scrolling for tiled
-    // windows on scrolling-engine screens (PlasmaZonesEffect::ruleQuery), so
+    // windows on scrolling-engine screens (the effect's rule query), so
     // the token matches on both the context and window resolution paths.
     {Field::Mode, QLatin1StringView("mode"), FieldType::String, FieldSource::Context},
     // [35] — Tiled-window count for the screen + desktop being resolved. Int-

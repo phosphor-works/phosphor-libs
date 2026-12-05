@@ -201,7 +201,7 @@ void writeDiskCache(const QString& path, const QShader& shader)
     }
     pruneDiskCacheOnce();
     // QSaveFile writes to a temp file and atomically renames on commit(), so a
-    // concurrent reader (or another PlasmaZones process baking the same key)
+    // concurrent reader (or another process of the app baking the same key)
     // never observes a partial blob; identical keys produce identical bytes, so
     // last-writer-wins is harmless.
     QSaveFile f(path);

@@ -8,7 +8,7 @@ find_package(Qt6 REQUIRED COMPONENTS Test)
 # Shared test isolation: a private D-Bus session (so a test that touches D-Bus
 # cannot activate the INSTALLED daemon, which then holds the test's stdout pipe
 # open and hangs ctest after the test itself passed) plus a per-target XDG
-# sandbox (so nothing writes into the developer's real ~/.config/plasmazones).
+# sandbox (so nothing writes into the developer's real ~/.config).
 # CMAKE_CURRENT_LIST_DIR, not CMAKE_SOURCE_DIR: the latter is the repo root
 # in-tree but this LIBRARY's directory in a standalone configure, so the include
 # looked for libs/<lib>/cmake/PhosphorTestIsolation.cmake and hard-failed at

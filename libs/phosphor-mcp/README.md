@@ -402,7 +402,7 @@ in seconds.
 | `propertyNames: {"maxLength": 20}` | 1,000,000 members | valid | 0.07 s |
 | the same | 1,000,000 members written in random order | valid | 0.25 s |
 | `propertyNames: {"maxLength": 50}` | 134,000 members of 40 CJK characters (16 MiB) | valid | 0.01 s |
-| Afterglow's `env` without its `maxProperties` (`additionalProperties` with `anyOf`, `propertyNames`) | 300,000 members | valid | 0.05 s |
+| An `env` object without its `maxProperties` (`additionalProperties` with `anyOf`, `propertyNames`) | 300,000 members | valid | 0.05 s |
 | `contains` that no item matches | 4,000,000 integers | one line | 0.23 s |
 | `prefixItems`, `items` and `unevaluatedItems` | 4,000,000 integers | valid | 0.24 s |
 | `allOf` of 200 `properties` and `unevaluatedProperties` | 30,000 members | valid | 0.14 s |
@@ -685,7 +685,7 @@ Names inside `properties`, `$defs`, `dependentRequired` and `dependentSchemas`, 
 | Depth of nested subschemas | 256 |
 
 The server refuses a schema past these limits. The schema of a tool goes to the model with each `tools/list`, and the
-largest schema of Afterglow has some sixty subschemas. For each subschema, the compile keeps its parent and one token,
+largest schema of the apps has some sixty subschemas. For each subschema, the compile keeps its parent and one token,
 not its path. Its time is in proportion to the schema. These times were measured in a release build, on a machine
 loaded with other work:
 

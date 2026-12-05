@@ -116,4 +116,3 @@ names collide in unity batches. These settings do not change the global build se
 ## See also
 
 - [`phosphor-tiles`](https://github.com/phosphor-works/phosphor-engine-libs/blob/main/libs/phosphor-tiles/README.md) in phosphor-engine-libs: the first consumer, with `LuauTileAlgorithm` and the `pluau` tiling standard library.
-- [PlasmaZones ADR 0001: Luau as the shell scripting language](https://github.com/phosphor-works/PlasmaZones/blob/main/docs/architecture/adr/0001-luau-shell-scripting-language.md): why Phosphor uses Luau.

@@ -74,7 +74,7 @@ PHOSPHORSHADERS_EXPORT bool isValidParamId(const QString& id);
 ///
 /// isValidParamId checks only the character set, so an id like `reversed` is a
 /// perfectly legal identifier that buildParamPreamble will happily turn into
-/// `#define p_reversed <slot>` — while plasmazones/data/animations/shared/animation_uniforms.glsl
+/// `#define p_reversed <slot>` — while the packs' animation/shared/animation_uniforms.glsl
 /// already carries `#define p_reversed (iIsReversed == 1)`. Redefining a macro with a
 /// different replacement list is an error in GLSL, so such a pack fails to compile
 /// with the diagnostic pointing at the SHARED HEADER rather than at the pack's own

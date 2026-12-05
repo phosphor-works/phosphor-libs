@@ -24,7 +24,7 @@ namespace PhosphorShaders {
 /// as a pyramid starting at quarter resolution can go and still have texels to
 /// average. But the compositor multiplies every declared scale by the user's
 /// decoration blur-scale multiplier BEFORE clamping
-/// (PlasmaZonesEffect::clampedBufferScale), and that multiplier bottoms out at
+/// (in the app's compositor effect), and that multiplier bottoms out at
 /// 1/4 (DecorationDefaults::BlurScaleMultiplierMin). A floor equal to the
 /// deepest declared level therefore clamped the bottom of the pyramid straight
 /// back up at any multiplier below 1. At the minimum, five of the seven levels

@@ -483,7 +483,7 @@ QString DBusScreenAdaptor::getScreenInfo(const QString& screenId)
     // compositor's report of the output's mode once the host accepted it (a
     // Wayland client never sees the mode itself, because wl_output's mode
     // event stays inside the QPA plugin), or until then the host's seed (for
-    // the PlasmaZones daemon, the size last accepted for that monitor, in
+    // a placement daemon, the size last accepted for that monitor, in
     // this session or an earlier one), with a virtual screen answering its
     // region's share. With neither, this is estimated as the logical size
     // times the scale above, rounded, which keeps the layout editor working

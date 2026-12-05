@@ -601,7 +601,7 @@ private Q_SLOTS:
 
     /// reload() is the reparse for a caller that reports problems itself: it
     /// returns the reason, and a clean read ends the refusal that the first
-    /// load set. Afterglow reloads this way, and without the second half every
+    /// load set. An app reloads this way, and without the second half every
     /// later write stayed refused once it had started on a broken file.
     void reload_reportsAndEndsTheRefusal()
     {

@@ -55,3 +55,14 @@ jobs:
           grep -q "${package}::${package}Qmlplugin" "result/lib/cmake/${package}/${package}Targets.cmake" \
             || { echo "::error::${package}Targets.cmake exports no ${package}Qmlplugin"; exit 1; }
         done
+
+  app-names:
+    name: App names
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that no tracked file names an app
+        run: |
+          python3 tools/check-app-names.py --selftest
+          python3 tools/check-app-names.py

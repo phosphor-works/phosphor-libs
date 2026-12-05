@@ -144,7 +144,7 @@ private Q_SLOTS:
 
     void runCommand_worksInAnAppThatParsesItsOwnLine()
     {
-        // As afterglow ctl uses it: in this process, with its own
+        // As a program with its own command line uses it: in this process, with its own
         // QCoreApplication. The client waits in a local event loop, in which
         // the router of this process answers.
         QVERIFY(PhosphorIpcCli::isCommand(QStringLiteral("call")));

@@ -49,7 +49,7 @@ if (history.isLive(nowMs, effect.trailSeconds)) {
 ```
 
 The app names its pack location. `PointerShaderRegistry::includePathsFor(packDir, packDataSubdir)` takes the subdir
-relative to a `GenericDataLocation` directory. PlasmaZones passes `phosphor-works/shaders/pointer`.
+relative to a `GenericDataLocation` directory, for example `phosphor-works/shaders/pointer`.
 
 ## Limits
 

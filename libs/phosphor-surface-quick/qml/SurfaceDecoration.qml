@@ -776,8 +776,8 @@ Item {
                 // ShaderEffect::setWallpaperTextureVariant), so a host with
                 // nothing to show can pass null or undefined straight through
                 // without the guard that broke it. What stops it coming back is
-                // the QML-source sweep in test_shader_item_qml_bindings, which
-                // reads this directory as well as plasmazones/src.
+                // the QML-source sweep of the app, which reads this directory
+                // as well as its own sources.
                 useWallpaper: root.backdropTexture !== null && root.backdropTexture !== undefined
                 wallpaperTexture: root.backdropTexture
 

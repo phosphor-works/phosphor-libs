@@ -126,7 +126,7 @@ void TestHandshake::ringCrossesTheSocket()
 {
     SocketPair pair;
     QVERIFY(pair.a >= 0);
-    auto writer = RingWriter::create(1 << 16, "afterglow.state.v1", nullptr);
+    auto writer = RingWriter::create(1 << 16, "example.state.v1", nullptr);
     QVERIFY(writer);
     bool offered = false;
     std::string offerError;
@@ -138,7 +138,7 @@ void TestHandshake::ringCrossesTheSocket()
     offer.join();
     QVERIFY2(reader, error.c_str());
     QVERIFY2(offered, offerError.c_str());
-    QCOMPARE(reader->codec(), std::string("afterglow.state.v1"));
+    QCOMPARE(reader->codec(), std::string("example.state.v1"));
     QCOMPARE(reader->capacity(), writer->capacity());
     QCOMPARE(writer->tryWrite("through the ring"), WriteResult::Written);
     std::string frame;
@@ -333,7 +333,7 @@ void TestHandshake::reader_refusesABadCodec()
 void TestHandshake::reader_refusesACodecItDoesNotRead()
 {
     SocketPair pair;
-    auto writer = RingWriter::create(1 << 16, "afterglow.state.v2", nullptr);
+    auto writer = RingWriter::create(1 << 16, "example.state.v2", nullptr);
     QVERIFY(writer);
     bool offered = true;
     std::string offerError;
@@ -341,15 +341,15 @@ void TestHandshake::reader_refusesACodecItDoesNotRead()
         offered = offerRing(pair.a, *writer, 5000, &offerError);
     });
     AcceptOptions options;
-    options.codecs = {"afterglow.state.v1"};
+    options.codecs = {"example.state.v1"};
     std::string error;
     auto reader = acceptRing(pair.b, options, 5000, &error);
     offer.join();
     QVERIFY(!reader);
     QVERIFY(!offered);
-    QVERIFY2(error.find("afterglow.state.v2") != std::string::npos, error.c_str());
+    QVERIFY2(error.find("example.state.v2") != std::string::npos, error.c_str());
     // The writer learns why, not only that it was refused.
-    QVERIFY2(offerError.find("does not read codec afterglow.state.v2") != std::string::npos, offerError.c_str());
+    QVERIFY2(offerError.find("does not read codec example.state.v2") != std::string::npos, offerError.c_str());
 }
 
 void TestHandshake::reader_refusesARingLargerThanItTakes()

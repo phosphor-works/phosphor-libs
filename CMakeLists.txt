@@ -11,7 +11,7 @@
 #
 #   * On its own. cmake --workflow --preset dev configures, builds and tests
 #     every library here, with nothing else checked out.
-#   * As a subproject of an app. PlasmaZones and Afterglow pin one commit of
+#   * As a subproject of an app. An app pins one commit of
 #     this repository and add it with CPM (CPMAddPackage), before any tree that
 #     builds on it (phosphor-engine-libs, phosphor-shell-libs), so the app's own
 #     find_package and target_link_libraries calls resolve to the targets
@@ -108,8 +108,8 @@ else()
     set(PHOSPHOR_LIBS_TESTS OFF)
 endif()
 
-# A program built with no Qt (Afterglow's aglow and aglow-mux on their own)
-# adds the tree like any app, and gets only the libraries that do not use Qt.
+# A program built with no Qt adds the tree like any app, and gets only the
+# libraries that do not use Qt.
 option(PHOSPHOR_LIBS_QT "Build the libraries that use Qt. Off: only the ones without Qt (phosphor-channel)" ON)
 if(NOT PHOSPHOR_LIBS_QT)
     include("${PHOSPHOR_LIBS_CMAKE_DIR}/PhosphorSuite.cmake")
@@ -225,8 +225,8 @@ add_subdirectory(libs/phosphor-mcp-ipc)     # MCP server for the calls of a phos
 # The org.phosphor.animation QML module is built with the rest of this tree,
 # and its plugin's QtQuickClockManager constructs QtQuickClock directly.
 # QtQuickClock is gated behind PHOSPHOR_ANIMATION_QUICK in phosphor-animation's
-# CMakeLists, so without it every binary linking the plugin (PlasmaZones'
-# daemon and editor, the shell) fails with an unresolved symbol.
+# CMakeLists, so without it every binary linking the plugin fails with an
+# unresolved symbol.
 #
 # FORCE so a stale cached OFF (from a prior standalone configure of
 # libs/phosphor-animation in this build directory, or an explicit

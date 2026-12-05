@@ -156,7 +156,7 @@ set_target_properties(PhosphorIpc PROPERTIES
 #
 # PhosphorIpcCli is the command-line client of a socket (call, list, schema,
 # subscribe) as a library. Each app has a small program of its own
-# (lambentctl, phosphorctl) that names its socket and calls
+# (for example examplectl) that names its socket and calls
 # PhosphorIpcCli::run(). It needs QtCore and QtNetwork only, but links
 # PhosphorIpc for the wire format and the socket names.
 

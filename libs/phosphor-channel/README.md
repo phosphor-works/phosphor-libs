@@ -9,11 +9,11 @@ Qt and no other Phosphor library, and it runs on Linux and FreeBSD.
 ## Responsibility
 
 A channel is unidirectional: one writer feeds one reader. Each channel has a codec tag, such as
-`afterglow.state.v1`, that names the format of its payload. The library stores the tag and never reads the payload.
+`example.state.v1`, that names the format of its payload. The library stores the tag and never reads the payload.
 The consumer owns the versioning of the payload.
 
-The first consumer is the mux daemon of Afterglow. It sends terminal state to a window, and the window sends input
-back. The library links no Qt, so that daemon does not need Qt. The library builds with the rest of phosphor-libs.
+A typical consumer is a terminal multiplexer daemon. It sends terminal state to a window, and the window sends input
+back. The library links no Qt, so such a daemon does not need Qt. The library builds with the rest of phosphor-libs.
 
 The library needs Linux or FreeBSD. Sealed memfds, SCM_RIGHTS and MSG_NOSIGNAL have no portable replacement. On any
 other system, the configure step stops.
@@ -46,7 +46,7 @@ using namespace PhosphorChannel;
 
 // Writer process: a 64 KiB ring for one codec.
 std::string error;
-auto writer = RingWriter::create(1 << 16, "afterglow.state.v1", &error);
+auto writer = RingWriter::create(1 << 16, "example.state.v1", &error);
 if (!writer || !offerRing(socket, *writer, 5000, &error)) {
     // Close the socket and destroy the ring.
 }

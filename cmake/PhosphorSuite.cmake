@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 #
 # The folder every Phosphor app's files live under in each XDG root, defined
-# here once. It has no dependency, so a build without Qt (aglow-mux's) can
+# here once. It has no dependency, so a build without Qt can
 # name its install destinations too. phosphor-paths includes it, compiles its
 # C++ API from it and exports it from PhosphorPathsConfig.cmake.
 #

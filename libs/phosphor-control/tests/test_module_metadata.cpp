@@ -42,7 +42,7 @@ private Q_SLOTS:
         QJsonObject object;
         QVERIFY(json(R"({
             "Id": "placement", "ApiVersion": 1, "Name": "Window Placement", "Description": "Snap, tile, scroll",
-            "Icon": "org.phosphor_works.PlasmaZones", "Category": "window-management", "Order": 10,
+            "Icon": "org.example.App", "Category": "window-management", "Order": 10,
             "Keywords": ["snap", "tile"], "TranslationDomain": "control-module-placement",
             "Categories": [ { "Id": "accessibility", "Name": "Accessibility", "Icon": "a11y", "Order": 70 } ],
             "Pages": [ { "Id": "snapping", "Name": "Snapping", "Icon": "snap", "Keywords": ["drag"],
@@ -59,7 +59,7 @@ private Q_SLOTS:
         QCOMPARE(metadata.apiVersion, 1);
         QCOMPARE(metadata.name, QStringLiteral("Window Placement"));
         QCOMPARE(metadata.description, QStringLiteral("Snap, tile, scroll"));
-        QCOMPARE(metadata.icon, QStringLiteral("org.phosphor_works.PlasmaZones"));
+        QCOMPARE(metadata.icon, QStringLiteral("org.example.App"));
         QCOMPARE(metadata.category, QStringLiteral("window-management"));
         QCOMPARE(metadata.order, 10);
         QCOMPARE(metadata.keywords, (QStringList{QStringLiteral("snap"), QStringLiteral("tile")}));

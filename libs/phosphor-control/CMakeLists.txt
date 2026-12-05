@@ -210,8 +210,7 @@ set(phosphorcontrol_SRCS
 # Set at DIRECTORY level so every implicitly-generated sub-target picks
 # it up without enumerating the ever-changing list by name; placed before
 # the first target so it also propagates to the tests/ subdirectory added
-# below. Mirrors libs/phosphor-animation and
-# plasmazones/src/shared — see those for the full rationale.
+# below. Mirrors libs/phosphor-animation, which gives the full rationale.
 set_property(DIRECTORY APPEND PROPERTY COMPILE_OPTIONS "-Wno-missing-include-dirs")
 
 add_library(PhosphorControl ${_phosphor_control_lib_type}

@@ -34,7 +34,7 @@ public:
     static constexpr qsizetype MaxExpandedSize = 16 << 20;
 
     /// Reserved include name for the generated `p_<id>` autocomplete sidecar
-    /// (`plasmazones-shader-validate --emit-preamble`). An `#include` of a file
+    /// (the pack validator's `--emit-preamble`). An `#include` of a file
     /// with this basename is skipped (treated as a no-op) during expansion: the
     /// real param preamble is spliced at load, so the sidecar is an editor-only
     /// aid that must neither resolve nor error at runtime. Lets an author keep

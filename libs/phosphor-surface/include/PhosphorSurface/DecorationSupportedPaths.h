@@ -123,7 +123,7 @@ inline QString decorationPointerPath()
 }
 
 /// Leaf surface paths a per-surface decoration profile actually resolves
-/// against. Each names something PlasmaZones decorates through this tree,
+/// against. Each names something an app decorates through this tree,
 /// most of them surfaces: the three window placement states (tiled /
 /// snapped / floating), the OSD, the four transient popups, the foreign
 /// plasma-shell surfaces under `shell.*`, the Phosphor shell's own surfaces
@@ -134,8 +134,8 @@ inline QString decorationPointerPath()
 /// category, not a card to round/border.) When a future surface gains a
 /// decoration leg, append its leaf path here in lockstep.
 ///
-/// Surface-state analogue of `PlasmaZones::shaderConsumedLeafEventPaths()` for the
-/// decoration concern: the SSOT for "which surfaces can carry a
+/// Surface-state analogue of the app's list of shader-consumed leaf event
+/// paths, for the decoration concern: the SSOT for "which surfaces can carry a
 /// DecorationProfile override".
 inline QStringList decorationLeafSurfacePaths()
 {
@@ -195,7 +195,7 @@ inline QString decorationParentPath(const QString& path)
 /// overlay merge), so e.g. `window` styles every window placement and
 /// `window.floating` overrides only the floating state.
 ///
-/// Surface-state analogue of `PlasmaZones::shaderSupportedEventPaths()`. The
+/// Surface-state analogue of the app's list of shader-supported event paths. The
 /// de-duplicated result is consumed as a set (see decorationSurfaceSupported);
 /// no consumer relies on its order.
 inline QStringList decorationSupportedSurfacePaths()
@@ -248,7 +248,7 @@ inline bool decorationPathIsBaselineIsolated(const QString& path)
 /// Convenience predicate: does @p path name a surface that can carry a
 /// decoration profile (a leaf or an ancestor of one)?
 ///
-/// Surface-state analogue of `PlasmaZones::eventPathSupportsShaderLeg()`.
+/// Surface-state analogue of the app's predicate for an event path that supports a shader leg.
 inline bool decorationSurfaceSupported(const QString& path)
 {
     static const QSet<QString> kSupported = []() {

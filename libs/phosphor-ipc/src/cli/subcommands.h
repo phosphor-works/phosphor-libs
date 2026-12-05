@@ -7,8 +7,8 @@
 
 namespace PhosphorIpcCli {
 
-// The exit codes. They are those of afterglow ctl, so that it can run these
-// subcommands with no change to its own codes.
+// The exit codes. A program with exit codes of its own uses the same ones, so
+// that it can run these subcommands with no change to its codes.
 inline constexpr int ExitSuccess = 0;
 // No socket, a connection or I/O error, an error from the server
 // (NO_SUCH_TARGET...), or a setup failure such as the signal handlers.

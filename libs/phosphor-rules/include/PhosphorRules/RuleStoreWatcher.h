@@ -23,9 +23,8 @@ class RuleStore;
  * Watches the store's backing @c rules.json and calls
  * @ref RuleStore::load() when it changes on disk, so a process that OWNS a
  * store reflects another process's writes (or a hand edit of the file)
- * without a manual reload. The daemon, the standalone
- * @c plasmazones-settings and @c plasmazones-editor each run one over their
- * own store.
+ * without a manual reload. The daemon and each standalone program (a
+ * settings app, a layout editor) run one over their own store.
  *
  * The hard parts are delegated to @c PhosphorFsLoader::WatchedDirectorySet:
  *   - a 50&nbsp;ms debounce that coalesces the temp-write + atomic-rename save

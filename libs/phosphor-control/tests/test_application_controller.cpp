@@ -1140,9 +1140,8 @@ private Q_SLOTS:
     {
         // Pin the documented best-effort semantics: a domain whose
         // apply() leaves itself dirty must keep the global dirty flag
-        // set so the user can retry. This is the contract
-        // PlasmaZones::SettingsStagingDomain relies on for the
-        // save-failed-keep-dirty UX path.
+        // set so the user can retry. A staging domain of an app relies
+        // on this contract for the save-failed-keep-dirty UX path.
         ApplicationController app;
         auto* a = new StubPage(QStringLiteral("a"));
         auto* failing = new FailingHeadlessDomain();

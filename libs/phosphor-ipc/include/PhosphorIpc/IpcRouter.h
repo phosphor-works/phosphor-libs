@@ -110,7 +110,7 @@ public:
 
     // Each app has its own socket, named after the app. An app name is
     // lower-case ASCII letters, digits and '-', and starts with a letter
-    // ("lambent", "phosphor-ipc-demo"). The functions below give nothing
+    // ("example", "phosphor-ipc-demo"). The functions below give nothing
     // for another name. The server and its clients use the same function,
     // so that they agree on the path.
 
@@ -120,7 +120,7 @@ public:
 
     // The environment variable that overrides the socket of `appName`: the
     // name in upper case, '-' as '_', and "_SOCKET" after it
-    // (LAMBENT_SOCKET for "lambent").
+    // (EXAMPLE_SOCKET for "example").
     [[nodiscard]] static QString socketEnvironmentVariable(const QString& appName);
 
     // The value of socketEnvironmentVariable(appName) when it is set and
@@ -128,9 +128,8 @@ public:
     [[nodiscard]] static QString socketPathForApp(const QString& appName);
 
     // An app with one instance on each Wayland display, such as the
-    // compositor, names its socket after the display too. The rule is the
-    // one of Afterglow's afterglow-<display>.sock (AfterglowProto::
-    // displayName), so that the suite agrees on it.
+    // compositor, names its socket after the display too. Every app uses
+    // this one rule, so that the suite agrees on it.
 
     // `waylandDisplay` (WAYLAND_DISPLAY), safe in a file name. A display in
     // `runtimeDirectory` loses that directory first, because Wayland reads

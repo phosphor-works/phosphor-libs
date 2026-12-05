@@ -21,7 +21,7 @@ inline constexpr int DefaultSyncTimeoutMs = 500;
 /**
  * Configured endpoint for a single D-Bus service the settings app talks to.
  *
- *   service       — bus name (e.g. "org.phosphor.plasmazones.daemon")
+ *   service       — bus name (e.g. "org.example.App.Daemon")
  *   objectPath    — object path on that service (e.g. "/Daemon")
  *   interfaceName — default interface used by call()/asyncCall(). Apps that
  *                   talk to multiple interfaces on the same object call

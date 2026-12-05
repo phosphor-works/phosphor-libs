@@ -22,7 +22,7 @@ fit each prompt.
 
 phosphor-libs is the core layer of the Phosphor libraries: LGPL Qt 6 and Wayland libraries for rendering, layer-shell
 surfaces, shader packs, configuration, IPC, scripting and the foundations that window placement builds on.
-PlasmaZones, Lambent and Afterglow build it from a pinned commit, and phosphor-engine-libs and phosphor-shell-libs
+The apps build it from a pinned commit, and phosphor-engine-libs and phosphor-shell-libs
 build on it. The placement engines are not here. They are in phosphor-engine-libs.
 
 ## Layout
@@ -39,8 +39,8 @@ build on it. The placement engines are not here. They are in phosphor-engine-lib
   STATIC module that a program links with its plugin (`<Target>Qmlplugin`). `phosphor_install_static_qml_module()`
   installs and exports both for a program that links an installed tree (the Nix packages of the apps), and
   `tests/static-qml-install/` builds such a program against an install of the build.
-- `data/schemas/` holds the JSON schemas of the shared pack contracts. PlasmaZones'
-  `tools/validate-json-schemas.py` reads them from the pinned commit.
+- `data/schemas/` holds the JSON schemas of the shared pack contracts. An app's schema check reads them from the
+  pinned commit.
 
 ## Build and test
 
@@ -61,6 +61,9 @@ build on it. The placement engines are not here. They are in phosphor-engine-lib
 - phosphor-engine-libs fails to configure if an engine reaches `Qt6::Qml` or `Qt6::Quick` anywhere in its link
   closure. A new PUBLIC Qml link on a library the engines reach (`phosphor-registry`, `phosphor-layout-api`) breaks it.
 - The suite folder name, `phosphor-works`, is defined once in `cmake/PhosphorSuite.cmake`.
+- No file names an app of the suite: not in code, tests, CMake, documents or comments. Use "an app" in a comment and a
+  neutral name (`org.example.App`, `example`) in test data. `tools/check-app-names.py` (from `workspace/tools/sync`)
+  fails the CI on an app name. The release history of `CHANGELOG.md` is the only exception.
 
 ### License
 
@@ -71,8 +74,8 @@ build on it. The placement engines are not here. They are in phosphor-engine-lib
 - `cmake/PhosphorDependencies.cmake` is the only place the pins live: Luau, jsoncons, CPM.cmake and, for the tests,
   phosphor-shader-packs. `nix/package.nix` repeats Luau and jsoncons. Offline builds use
   `-DPHOSPHOR_DEPS_ARCHIVES=<dir>`, filled by `cmake -DPHOSPHOR_DEPS_FETCH=<dir> -P cmake/PhosphorDependencies.cmake`.
-- After a bump, run `PHOSPHOR_LIBS_DIR=<this checkout> tools/check-conventions.py` in PlasmaZones. Its dep-pins
-  rule names every recipe there that misses the new pin.
+- After a bump, run the dep-pins check of each app that repeats the pins in its recipes, against this checkout. It
+  names every recipe that misses the new pin.
 - Each shared library has `SOVERSION 0`, except `phosphor-channel`, whose soname carries `major.minor` below 1.0.
   There is no ABI check yet.
 
@@ -80,7 +83,7 @@ build on it. The placement engines are not here. They are in phosphor-engine-lib
 
 ### How apps consume it
 
-- PlasmaZones, Lambent, Afterglow, phosphor-engine-libs and phosphor-shell-libs pin one commit of this repository
+- The apps, phosphor-engine-libs and phosphor-shell-libs pin one commit of this repository
   (archive URL and SHA-256) in their `cmake/<Project>Dependencies.cmake` and add it with CPM. When an app adds a
   library tree after phosphor-libs, the app's phosphor-libs pin is the one in use.
 - After a change here merges, move each consumer's pin: VERSION, URL, FILE and SHA256 together, and the same archive

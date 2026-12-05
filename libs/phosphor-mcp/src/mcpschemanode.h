@@ -27,7 +27,7 @@ namespace PhosphorMcp::Schema {
 
 // A schema is refused past these sizes (see the README, "Schemas"). A tool's
 // schema goes to the model with every tools/list, so a real one is far
-// smaller: Afterglow's largest has some sixty subschemas.
+// smaller: the largest of the apps has some sixty subschemas.
 constexpr qsizetype MaxNodes = 10000;
 // Subschemas inside subschemas, from the root. The compile recurses once for
 // each level.

@@ -77,7 +77,7 @@ QString errorLines(const QJsonObject& reply)
     return firstText(reply).section(QLatin1Char('\n'), 1);
 }
 
-// The shape of Afterglow's open_pane, whose env has propertyNames.
+// The shape of a real tool's env argument, which has propertyNames.
 QJsonObject envSchema()
 {
     return parse(
@@ -184,7 +184,7 @@ private Q_SLOTS:
             return open.repeated(depth) + "1" + close.repeated(depth);
         };
 
-        // Afterglow's env, every value wrong twice (anyOf): one line for
+        // The env schema, every value wrong twice (anyOf): one line for
         // more than a thousand errors, however large.
         const auto variables = [](int count) {
             QByteArray env;

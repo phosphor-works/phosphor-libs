@@ -181,8 +181,8 @@ PHOSPHORSURFACE_EXPORT QString roundBottomCornersParamId();
  * treats as false.
  *
  * Host-optional: like resolveWindowStateParams it is for a host that knows
- * whether its window is maximized, which in the tree is the PlasmaZones KWin
- * effect's window decorations.
+ * whether its window is maximized, such as the window decorations of a KWin
+ * effect.
  */
 PHOSPHORSURFACE_EXPORT QVariant chainSquareWhenMaximized(const SurfaceShaderRegistry& registry,
                                                          const QStringList& chain, const QVariantMap& allPackParams);

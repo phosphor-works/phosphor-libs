@@ -15,11 +15,11 @@ namespace PhosphorAnimationShaders {
 /// Phosphor has four distinct shader registries:
 ///
 ///   1. **Animation/transition shaders** — `AnimationShaderRegistry`,
-///      sourced from `plasmazones/data/animations/*/`. Short-lived transitions
+///      sourced from the `animations/` packs. Short-lived transitions
 ///      driven by a 0..1 timeline (open, close, snap, drag, etc.).
 ///
 ///   2. **Overlay/zone-background shaders** — `PhosphorShaders::ShaderRegistry`,
-///      sourced from `plasmazones/data/overlays/*/`. Long-lived ambient effects with
+///      sourced from the `overlays/` packs. Long-lived ambient effects with
 ///      access to the rich `BaseUniforms` UBO (`iMouse`, `iDate`,
 ///      `customColors[16]`, audio-spectrum / wallpaper / multipass
 ///      textures, etc.). Daemon-only, because the overlay family has no
@@ -31,7 +31,7 @@ namespace PhosphorAnimationShaders {
 ///      layers. SurfaceShaderContract.h carries that contract.
 ///
 ///   4. **Pointer shaders** — `PhosphorPointerShaders::PointerShaderRegistry`,
-///      sourced from `plasmazones/data/pointer/*/`. Cursor decoration packs,
+///      sourced from the `pointer/` packs. Cursor decoration packs,
 ///      compositor-only, and the one family with its OWN buffer-pass cap of
 ///      two rather than the shared eight, because its chain runs on every
 ///      frame the pointer is live. `CustomParamsKey.h` is written against
@@ -389,8 +389,8 @@ inline constexpr const char* kIAnchorSize = "iAnchorSize";
 /// collapses to (0, 0) only when the expanded geometry equals the frame
 /// (an undecorated, shadowless window). Shaders MUST apply the
 /// anchor-space remap (`anchorRemap` in anchor_remap.glsl) on both
-/// runtimes; `plasmazones/tests/ui/effect/test_anchor_uniforms.cpp` pins the kwin
-/// inset values.
+/// runtimes. A test of the app that runs the kwin path pins the kwin inset
+/// values.
 inline constexpr const char* kIAnchorPosInFbo = "iAnchorPosInFbo";
 
 /// `vec4 iAnchorRectInTexture` — the card's UV sub-rect within
@@ -481,7 +481,7 @@ inline constexpr const char* kUOldWindow = "uOldWindow";
 /// instead of the raw window — the border (and any other surface layer) stays
 /// visible for the whole transition instead of vanishing the instant the
 /// animation shader takes the draw slot. Bound to a dedicated texture unit on
-/// the kwin path; produced by `PlasmaZonesEffect::renderSurfaceChain`. Absent
+/// the kwin path, where the app's compositor effect renders the surface chain. Absent
 /// on the daemon path (the daemon composes its own multipass surface).
 inline constexpr const char* kUSurfaceLayer = "uSurfaceLayer";
 
@@ -736,7 +736,7 @@ inline QString colorKey(int slot)
 // on the compositor with a diagnostic log.
 
 // STD140 OFFSET CONTRACT
-// The canonical `plasmazones/data/animations/shared/animation_uniforms.glsl` UBO
+// The canonical `animation/shared/animation_uniforms.glsl` UBO of the packs
 // declares its fields at the same byte offsets as
 // `PhosphorShaders::BaseUniforms` (the daemon's `binding=0` upload
 // struct). That alignment is what lets a single `effect.frag` source
@@ -750,8 +750,8 @@ inline QString colorKey(int slot)
 // static_asserts in `<PhosphorAnimation/AnimationUniformExtension.h>`.
 // If anyone reorders `BaseUniforms`, those asserts fail at compile time
 // and the canonical GLSL header has to be updated to match. The GLSL side
-// is exercised at build time by
-// `plasmazones/tests/ui/shaders/test_animation_shader_bake.cpp`, which runs every
+// is exercised at build time by the bake test of each app that ships the
+// packs, which runs every
 // built-in animation shader through `qsb` (which in turn computes
 // std140 offsets) — a layout drift would surface there as a bake
 // failure.

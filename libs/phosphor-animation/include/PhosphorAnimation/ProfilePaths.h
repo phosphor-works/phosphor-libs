@@ -61,7 +61,7 @@ PHOSPHORANIMATION_EXPORT extern const QString WindowFocus;
 // placeIn (a zone snap, a tile, a scrolling column, monocle filling the
 // screen), and every release rides placeOut (unsnap, float, untile, a
 // pre-tile restore). There is no separate maximize node. The compositor's
-// own maximize of a window PlasmaZones is not placing rides these two as
+// own maximize of a window that the app is not placing rides these two as
 // well — placeIn to the maximize area, placeOut back to the restore rect —
 // because the alternative, telling an engine placement that happened to set
 // KWin's maximize bit apart from a maximize the user pressed, has no reliable

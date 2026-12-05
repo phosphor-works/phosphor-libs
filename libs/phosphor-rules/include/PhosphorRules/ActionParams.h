@@ -14,8 +14,8 @@
 // ruleaction_builtins_p.h because some are shared across library boundaries: the
 // descriptor validators check every one of them at load, and the APPEARANCE numbers
 // (MaxBorderWidth, MaxAnimationDurationMs) are re-checked on the way out by the
-// compositor, which static_asserts against these very constants
-// (PlasmaZones' kwin-effect/plasmazoneseffect/shader_resolve.cpp). The chain and preset bounds
+// compositor effect of the app, which static_asserts against these very
+// constants. The chain and preset bounds
 // below are enforced at this load boundary ONLY — no consumer re-derives them — so
 // they live here for one vocabulary rather than for a second check.
 //
@@ -282,8 +282,8 @@ inline constexpr double MaxAnimationDurationMs = 2000.0;
 
 /// Upper bound for the context-domain gap actions (`SetInnerGap`,
 /// `SetOuterGap`, and the four per-side variants), in logical px. Equal to
-/// `PlasmaZones::Defaults::MaxGap` / `PhosphorEngine::GeometryDefaults::MaxGap`
-/// (pinned by a static_assert in plasmazones/src/daemon.cpp). This is the range the
+/// `PhosphorEngine::GeometryDefaults::MaxGap` (an app pins the two equal with
+/// a static_assert). This is the range the
 /// rule editor OFFERS: it is published as the parameter's schema `max`, which
 /// is the spin box's ceiling, and every placement arm clamps a resolved gap to
 /// it, so a larger value could never be drawn anyway.
@@ -360,13 +360,10 @@ inline constexpr double MaxTabIndicatorLengthRatio = 1.0;
 ///
 /// Inside this library it is one pair; outside it the SAME 100..900 band
 /// is mirrored at three more sites, so widening it means editing four places.
-/// The config layer owns the canonical pair
-/// (ConfigDefaults::scrollingTabIndicatorFontWeight{Min,Max}() in
-/// PlasmaZones' libs/plasmazones-core/src/config/configdefaults_scrolling.h). The KWin effect mirrors it twice:
-/// kFontWeightMin / kFontWeightMax in PlasmaZones' kwin-effect/tilinghandler/scrolltabs.cpp
-/// name it, and the global loader in
-/// PlasmaZones' kwin-effect/plasmazoneseffect/daemon_settings_scrolltabs.cpp spells it as
-/// bare literals.
+/// The config layer of the app owns the canonical pair
+/// (ConfigDefaults::scrollingTabIndicatorFontWeight{Min,Max}()). The app's KWin
+/// effect mirrors it twice: its tab painter names it, and its global settings
+/// loader spells it as bare literals.
 ///
 /// The floor is 100, not 0 — a zero weight is not a lighter font, it is an
 /// out-of-scale value the font stack rounds to whatever it likes. So this pair

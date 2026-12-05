@@ -22,8 +22,8 @@ namespace PhosphorSurfaceQuick {
  *        custom shader (border / rounded corners / focus tint / glow).
  *
  * The Qt Quick consumer for the surface shader-pack category, one of four
- * beside overlays, animations and pointer, and sibling to PlasmaZones'
- * ZoneShaderItem (overlay zone backgrounds). Like ZoneShaderItem it inherits from
+ * beside overlays, animations and pointer, and sibling to an app's overlay
+ * shader item (zone backgrounds). Like that item it inherits from
  * PhosphorRendering::ShaderEffect, which provides all base shader rendering:
  * Shadertoy uniforms, custom params/colors, user textures, multipass, status,
  * and the createShaderNode() / syncBasePropertiesToNode() seam.
@@ -102,7 +102,7 @@ public:
     /// PhosphorSurfaceShaders::setSurfacePackDataSubdir() (user first, system
     /// descending, via locateAll), each contributing its `shared` subdir then
     /// itself. Empty while the app has set no subdir. Shared by this item's
-    /// constructor AND an app's warm-bake (PlasmaZones' daemon) so
+    /// constructor AND an app's warm-bake (in its daemon) so
     /// the bake-cache key the warm compile writes is guaranteed to be the one
     /// the first live paint looks up — the two paths cannot silently diverge.
     ///

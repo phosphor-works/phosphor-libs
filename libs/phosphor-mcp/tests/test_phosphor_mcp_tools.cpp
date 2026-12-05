@@ -94,7 +94,7 @@ QJsonObject paneSchema()
         "}");
 }
 
-// The shape of Afterglow's open_pane, whose env has propertyNames.
+// The shape of a real tool's env argument, which has propertyNames.
 QJsonObject envSchema()
 {
     return parse(
@@ -1524,7 +1524,7 @@ private Q_SLOTS:
                                << QStringLiteral(
                                       "- arguments/a/k: is not allowed, because the schema allows no property here");
 
-        // Afterglow's env.
+        // The env schema.
         QTest::newRow("env") << envSchema() << QByteArray("{'where': 'tab', 'env': {'PATH': '/bin', 'HOME': false}}")
                              << QString();
         QTest::newRow("env empty name") << envSchema() << QByteArray("{'where': 'tab', 'env': {'': 'x'}}")

@@ -187,9 +187,9 @@ struct OutputSettleRow
     QString windowId;
     /// KWin's uuid of the output the window is on now (moveResizeOutput).
     QString outputUuid;
-    /// The PlasmaZones physical id of that output.
+    /// The placement daemon's physical id of that output.
     QString screenId;
-    /// The PlasmaZones physical id of the output it was on when the debounce began.
+    /// The placement daemon's physical id of the output it was on when the debounce began.
     QString sourceScreenId;
     /// Whether that output is still connected.
     bool sourceConnected = true;

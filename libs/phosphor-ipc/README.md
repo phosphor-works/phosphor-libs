@@ -5,7 +5,7 @@
 
 phosphor-ipc is a typed JSON channel over a Unix socket for Phosphor applications such as phosphor-shell. With it,
 compositor keybinds, external scripts and other shells start Phosphor actions by verb
-(`lambentctl call launcher.toggle`). The existing D-Bus interface does not change.
+(`examplectl call launcher.toggle`). The existing D-Bus interface does not change.
 
 ## Responsibility
 
@@ -31,23 +31,23 @@ The library owns these parts:
   `IpcTarget` instances find it in `componentComplete`.
 
 - **`PhosphorIpcCli`** is the client for the command line, as a second library. It has the subcommands `call`,
-  `list`, `schema` and `subscribe`. Each app has a small program of its own that names its socket, such as Lambent's
-  `lambentctl` and the compositor's `phosphorctl`. See [Command-line program](#command-line-program).
+  `list`, `schema` and `subscribe`. Each app has a small program of its own that names its socket, such as
+  `examplectl` for an app named `example`. See [Command-line program](#command-line-program).
 
 ### Socket names
 
 Each app has its own socket, named after the app. An app name has lower-case ASCII letters, digits and `-`, and
 starts with a letter.
 
-| Function | Result for the app `lambent` |
+| Function | Result for the app `example` |
 |---|---|
-| `IpcRouter::defaultSocketPath(app)` | `$XDG_RUNTIME_DIR/lambent.sock` |
-| `IpcRouter::socketEnvironmentVariable(app)` | `LAMBENT_SOCKET` |
-| `IpcRouter::socketPathForApp(app)` | `$LAMBENT_SOCKET` when it is set and not empty, else the default path |
+| `IpcRouter::defaultSocketPath(app)` | `$XDG_RUNTIME_DIR/example.sock` |
+| `IpcRouter::socketEnvironmentVariable(app)` | `EXAMPLE_SOCKET` |
+| `IpcRouter::socketPathForApp(app)` | `$EXAMPLE_SOCKET` when it is set and not empty, else the default path |
 
 The server and its clients use `socketPathForApp()`, so that they agree on the path. The variable lets a test session
 or a nested session use a private socket. An app with more than one instance gives each instance its own path (for
-example Afterglow's `afterglow-<display>-<pid>.sock`).
+example `example-<display>-<pid>.sock`).
 
 An app with one instance on each Wayland display names its socket after the display:
 
@@ -56,8 +56,8 @@ An app with one instance on each Wayland display names its socket after the disp
 | `IpcRouter::displayName(display, runtime)` | `wayland-1` |
 | `IpcRouter::displaySocketPath(app)` | `$XDG_RUNTIME_DIR/phosphor-wayland-1.sock` |
 
-`displayName()` follows Afterglow's rule for `afterglow-<display>.sock`. A display in the runtime directory loses that
-directory, and then a leading `/`. Each byte that is not an ASCII letter, a digit, `-`, `_` or `.` becomes `_`. An
+`displayName()` gives the display part of `<app>-<display>.sock`, with one rule for every app. A display in the
+runtime directory loses that directory, and then a leading `/`. Each byte that is not an ASCII letter, a digit, `-`, `_` or `.` becomes `_`. An
 empty display is `wayland-0`. `displaySocketPath()` gives nothing when `XDG_RUNTIME_DIR` is not an absolute path, or
 when the path is longer than 107 bytes, the limit of a socket address on Linux.
 
@@ -347,7 +347,7 @@ The program finds the socket as the router does, with `IpcRouter::socketPathForA
 `$XDG_RUNTIME_DIR/myapp.sock`. `--socket PATH`, before or after the subcommand, overrides it. An app whose socket
 follows another rule fills a `Program` with its own `defaultSocket`.
 
-A program that parses its own command line, such as `afterglow ctl`, runs one generic subcommand with
+A program that parses its own command line, such as `example ctl`, runs one generic subcommand with
 `PhosphorIpcCli::runCommand(programName, command, args, socketPath)` in its own `QCoreApplication`.
 `isCommand()` tells whether a word is one of them. The messages then start with `programName`.
 
@@ -365,7 +365,7 @@ myappctl subscribe theme.modeChanged    # stays connected, streams events
 | 1 | An error: no socket path, a connection or I/O error, an error from the server such as `NO_SUCH_TARGET`, or a setup failure such as the signal handlers of `subscribe` |
 | 2 | A usage error |
 
-These are the exit codes of `afterglow ctl`, so that it runs the subcommands with its own codes.
+A program that has its own exit codes can use these, so that it runs the subcommands with no change to its codes.
 
 By default, `myappctl call` waits two seconds for the answer. `--timeout SECONDS` changes that time.
 `--timeout 0` waits without a limit, for a deferred call that answers when its work ends. Events that the target sends
@@ -375,15 +375,15 @@ to the call go to stderr when they arrive, one compact JSON line each. Thus stdo
 
 `phosphor-shell-libs/examples/phosphor-ipc-demo/` is the canonical end-to-end test. The demo window has a live event
 log panel that shows the broadcast stream. Run `call count.increment` with any program of `PhosphorIpcCli`, such as
-`lambentctl`, from one other terminal, and the events show in the demo window in real time. You do not need a
+`examplectl`, from one other terminal, and the events show in the demo window in real time. You do not need a
 separate `subscribe` terminal:
 
 ```
 # terminal 1
 ./bin/phosphor-ipc-demo --socket /tmp/p.sock
 # terminal 2
-lambentctl --socket /tmp/p.sock call count.increment        # demo's event log gains an entry
-lambentctl --socket /tmp/p.sock subscribe count.countChanged   # optional: same events on stdout
+examplectl --socket /tmp/p.sock call count.increment        # demo's event log gains an entry
+examplectl --socket /tmp/p.sock subscribe count.countChanged   # optional: same events on stdout
 ```
 
 ## Wire protocol
@@ -621,7 +621,6 @@ The library does not use QtGui, and the static QML module `PhosphorIpcQml` does 
 
 ## See also
 
-- `lambent/cli/lambentctl/` in Lambent: the program of `PhosphorIpcCli` for Lambent's socket.
 - [phosphor-mcp-ipc](../phosphor-mcp-ipc/README.md): an MCP server that offers the calls of a socket to an agent,
   built on `IpcClient`.
 - `phosphor-shell-libs/examples/phosphor-ipc-demo/`: the acceptance harness. Three `IpcTarget` instances

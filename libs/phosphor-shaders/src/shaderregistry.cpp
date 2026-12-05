@@ -284,7 +284,7 @@ ShaderRegistry::ShaderRegistry(QObject* parent)
     m_loader->setSignatureContrib([](QCryptographicHash& hasher, const ShaderPack& p) {
         shaderContentSignature(hasher, p.info());
     });
-    // Q_EMIT through `this`: a most-derived ctor (PlasmaZones::ShaderRegistry)
+    // Q_EMIT through `this`: a most-derived ctor (an app's ShaderRegistry)
     // may call addSearchPaths from its own body, firing this while still on
     // the stack — harmless, nothing has connected yet.
     m_loader->setOnCommitted([this]() {

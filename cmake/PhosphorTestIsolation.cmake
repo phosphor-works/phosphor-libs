@@ -1,9 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Phosphor Works Team
 # SPDX-License-Identifier: LGPL-2.1-or-later
 #
-# One place to apply the two isolations nearly every PlasmaZones test needs
-# (the shader_validate entries in plasmazones/src/CMakeLists.txt apply the XDG half by
-# hand because they share one command target; see the comment there).
+# One place to apply the two isolations that nearly every test needs. A test
+# tree whose tests share one command target applies the XDG half by hand.
 #
 # LGPL-2.1-or-later: every consumer is an
 # `LGPL` library's own test tree, and CLAUDE.md's test-license split exists so a
@@ -21,8 +20,7 @@
 #     config declares no service directories, so activation is impossible.
 #
 #   * XDG: without a sandbox, anything that resolves a config or data path
-#     writes into the developer's real ~/.config/plasmazones and
-#     ~/.local/share/plasmazones.
+#     writes into the developer's real ~/.config and ~/.local/share.
 #
 # Both are cheap and neither has a downside for a test that needs neither, so
 # they are applied unconditionally rather than per-target. `dbus-run-session`
@@ -31,8 +29,8 @@
 
 find_program(_phosphor_dbus_run_session dbus-run-session)
 
-# Beside this module rather than under `plasmazones/tests`, so an LGPL library test tree
-# does not reach into the GPL app test tree for it. (The conf file is LGPL for the
+# Beside this module rather than in an app's test tree, so an LGPL library test
+# tree does not reach into a GPL app test tree for it. (The conf file is LGPL for the
 # same reason.)
 #
 # HOW CALLERS REACH IT, which is not uniform and must not be assumed to be.
@@ -47,13 +45,13 @@ find_program(_phosphor_dbus_run_session dbus-run-session)
 # per-target XDG environment.
 #
 # THREE dot-dots, one per level of libs/<lib>/tests. When these libraries lived
-# in PlasmaZones under a <tier>/ directory the walk had four, and a tier reorg
+# in an app under a <tier>/ directory the walk had four, and a tier reorg
 # once left 46 of them at three, so they resolved to the wrong cmake/, the guard
 # failed, and those suites silently ran un-isolated while CI stayed green —
 # which is exactly how a stand-in that keeps the tests passing hides itself.
 # Count the levels against the caller before adding another.
 #
-# An app that builds this tree as a subproject (PlasmaZones) reaches the module
+# An app that builds this tree as a subproject reaches the module
 # through PHOSPHOR_LIBS_CMAKE_DIR, which the top-level CMakeLists.txt sets, and
 # includes it unguarded from its own test trees.
 # CACHE INTERNAL so the global functions below read a well-defined value from
@@ -87,7 +85,7 @@ function(phosphor_apply_test_isolation _target)
         # CACHE INTERNAL persists across configures, so this warns once per
         # build tree ever (until the cache is cleared), not once per target.
         set(_phosphor_isolation_warned TRUE CACHE INTERNAL "")
-        message(STATUS "PlasmaZones: dbus-run-session, CMake >= 3.29, or the test bus config is "
+        message(STATUS "PhosphorTestIsolation: dbus-run-session, CMake >= 3.29, or the test bus config is "
                        "unavailable — tests will use the ambient session bus")
     endif()
 
@@ -149,10 +147,9 @@ endfunction()
 # Apply the isolation and the offscreen platform to EVERY test registered in the
 # calling directory so far.
 #
-# This sweep existed as a verbatim copy in plasmazones/tests and again in
-# phosphor-shell/tests. Two copies of the part that must not drift is exactly
-# what the plasmazones comment warned about, and they had already begun to
-# diverge, so it lives here once instead.
+# This sweep existed as a verbatim copy in an app's test tree and again in
+# phosphor-shell/tests. The two copies of a part that must not drift had
+# already begun to diverge, so it lives here once instead.
 #
 # Call it LAST in a tests CMakeLists: it reads the directory's TESTS property,
 # so a test registered after the call is not covered.

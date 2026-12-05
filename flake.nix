@@ -4,7 +4,7 @@
 {
   description = "LGPL Qt 6 and Wayland libraries for rendering, layer-shell surfaces and desktop shells";
 
-  # The same nixpkgs as PlasmaZones' flake.lock, so both build against one Qt.
+  # The same nixpkgs as the flake.lock of the apps, so all build against one Qt.
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   };

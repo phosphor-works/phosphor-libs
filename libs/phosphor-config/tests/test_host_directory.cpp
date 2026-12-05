@@ -115,14 +115,14 @@ private Q_SLOTS:
     {
         QString error;
         const std::optional<HostDescriptor> parsed =
-            HostDescriptor::parse(QJsonDocument::fromJson(R"({ "Id": "plasmazones", "Name": "PlasmaZones",
+            HostDescriptor::parse(QJsonDocument::fromJson(R"({ "Id": "sample", "Name": "Sample",
                 "BusName": "org.phosphor_works.Placement", "Backend": "json",
-                "ConfigPath": "$XDG_CONFIG_HOME/plasmazones/config.json", "Desktops": ["KDE"] })")
+                "ConfigPath": "$XDG_CONFIG_HOME/sample/config.json", "Desktops": ["KDE"] })")
                                       .object(),
                                   &error);
         QVERIFY2(parsed, qPrintable(error));
         QCOMPARE(parsed->desktops, QStringList{QStringLiteral("KDE")});
-        QCOMPARE(parsed->resolvedConfigPath(), m_root->filePath(QStringLiteral("config/plasmazones/config.json")));
+        QCOMPARE(parsed->resolvedConfigPath(), m_root->filePath(QStringLiteral("config/sample/config.json")));
     }
 
     void resolvesEveryVariable_data()
@@ -242,22 +242,22 @@ private Q_SLOTS:
 
     void findsDescriptorsAndLetsTheUserOverride()
     {
-        QVERIFY(install(QStringLiteral("system"), QStringLiteral("plasmazones.json"),
-                        R"({ "Id": "plasmazones", "Name": "System", "BusName": "b", "Backend": "json",
+        QVERIFY(install(QStringLiteral("system"), QStringLiteral("sample.json"),
+                        R"({ "Id": "sample", "Name": "System", "BusName": "b", "Backend": "json",
                      "ConfigPath": "$XDG_CONFIG_HOME/pz.json" })"));
         QVERIFY(install(QStringLiteral("system"), QStringLiteral("phosphor.json"),
                         R"({ "Id": "phosphor", "Name": "Phosphor", "BusName": "b", "Backend": "json",
                      "ConfigPath": "$XDG_CONFIG_HOME/ph.json" })"));
         QVERIFY(install(QStringLiteral("system"), QStringLiteral("broken.json"), "{ not json"));
-        QVERIFY(install(QStringLiteral("data"), QStringLiteral("plasmazones.json"),
-                        R"({ "Id": "plasmazones", "Name": "User", "BusName": "b", "Backend": "json",
+        QVERIFY(install(QStringLiteral("data"), QStringLiteral("sample.json"),
+                        R"({ "Id": "sample", "Name": "User", "BusName": "b", "Backend": "json",
                      "ConfigPath": "$XDG_CONFIG_HOME/pz.json" })"));
 
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("skipping .*broken.json")));
         const QList<HostDescriptor> found = HostDirectory(QStringLiteral("placement")).descriptors();
         QCOMPARE(found.size(), 2);
         QCOMPARE(found.at(0).id, QStringLiteral("phosphor"));
-        QCOMPARE(found.at(1).id, QStringLiteral("plasmazones"));
+        QCOMPARE(found.at(1).id, QStringLiteral("sample"));
         QCOMPARE(found.at(1).name, QStringLiteral("User"));
         QVERIFY(HostDirectory(QStringLiteral("other")).descriptors().isEmpty());
     }
@@ -332,11 +332,11 @@ private Q_SLOTS:
             "XDG_DATA_DIRS",
             (m_root->filePath(QStringLiteral("system")) + QLatin1Char(':') + m_root->filePath(QStringLiteral("data")))
                 .toUtf8());
-        QVERIFY(install(QStringLiteral("data"), QStringLiteral("plasmazones.json"),
-                        R"({ "Id": "plasmazones", "Name": "User", "BusName": "b", "Backend": "json",
+        QVERIFY(install(QStringLiteral("data"), QStringLiteral("sample.json"),
+                        R"({ "Id": "sample", "Name": "User", "BusName": "b", "Backend": "json",
                      "ConfigPath": "$XDG_CONFIG_HOME/pz.json" })"));
-        QVERIFY(install(QStringLiteral("system"), QStringLiteral("plasmazones.json"),
-                        R"({ "Id": "plasmazones", "Name": "System", "BusName": "b", "Backend": "json",
+        QVERIFY(install(QStringLiteral("system"), QStringLiteral("sample.json"),
+                        R"({ "Id": "sample", "Name": "System", "BusName": "b", "Backend": "json",
                      "ConfigPath": "$XDG_CONFIG_HOME/pz.json" })"));
 
         QStringList messages;
@@ -355,7 +355,7 @@ private Q_SLOTS:
         // time through XDG_DATA_DIRS, is not reported as overriding itself.
         const QStringList overridden = messages.filter(QStringLiteral("is overridden by an earlier descriptor"));
         QCOMPARE(overridden.size(), 1);
-        QVERIFY2(overridden.at(0).contains(QStringLiteral("system/phosphor-works/placement-hosts/plasmazones.json")),
+        QVERIFY2(overridden.at(0).contains(QStringLiteral("system/phosphor-works/placement-hosts/sample.json")),
                  qPrintable(overridden.at(0)));
     }
 
@@ -367,8 +367,8 @@ private Q_SLOTS:
         // waits where the first would land.
         QVERIFY(QDir().mkpath(m_root->filePath(QStringLiteral("data/phosphor-works"))));
         QVERIFY(QDir().mkpath(m_root->filePath(QStringLiteral("state/phosphor-works"))));
-        QVERIFY(writeFile(m_root->filePath(QStringLiteral("data/placement-hosts/plasmazones.json")),
-                          R"({ "Id": "plasmazones", "Name": "Escaped", "BusName": "b", "Backend": "json",
+        QVERIFY(writeFile(m_root->filePath(QStringLiteral("data/placement-hosts/sample.json")),
+                          R"({ "Id": "sample", "Name": "Escaped", "BusName": "b", "Backend": "json",
                      "ConfigPath": "$XDG_CONFIG_HOME/pz.json" })"));
 
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("ignoring the invalid API name")));
@@ -377,7 +377,7 @@ private Q_SLOTS:
         QVERIFY(directory.recordPath().isEmpty());
         QVERIFY(!directory.record());
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("refusing to record host")));
-        QVERIFY(!directory.writeRecord(QStringLiteral("plasmazones"), QStringLiteral("/a.json"), 1));
+        QVERIFY(!directory.writeRecord(QStringLiteral("sample"), QStringLiteral("/a.json"), 1));
         QVERIFY(!QFileInfo::exists(m_root->filePath(QStringLiteral("state/placement-host.json"))));
     }
 
@@ -391,7 +391,7 @@ private Q_SLOTS:
         QVERIFY(directory.recordPath().isEmpty());
         QVERIFY(!directory.record());
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("refusing to record host")));
-        QVERIFY(!directory.writeRecord(QStringLiteral("plasmazones"), QStringLiteral("/a.json"), 1));
+        QVERIFY(!directory.writeRecord(QStringLiteral("sample"), QStringLiteral("/a.json"), 1));
         QVERIFY(!QFileInfo::exists(QStringLiteral("relhome")));
     }
 
@@ -400,17 +400,17 @@ private Q_SLOTS:
         const HostDirectory directory(QStringLiteral("placement"));
         QCOMPARE(directory.recordPath(), m_root->filePath(QStringLiteral("state/phosphor-works/placement-host.json")));
         QVERIFY(!directory.record());
-        const HostDescriptor host = descriptor(QStringLiteral("plasmazones"), {});
+        const HostDescriptor host = descriptor(QStringLiteral("sample"), {});
         QVERIFY(directory.writeRecord(host.id, host.resolvedConfigPath(), 4242));
         const std::optional<HostRecord> read = directory.record();
         QVERIFY(read);
-        QCOMPARE(read->host, QStringLiteral("plasmazones"));
-        QCOMPARE(read->configPath, m_root->filePath(QStringLiteral("config/plasmazones/config.json")));
+        QCOMPARE(read->host, QStringLiteral("sample"));
+        QCOMPARE(read->configPath, m_root->filePath(QStringLiteral("config/sample/config.json")));
         QCOMPARE(read->pid, 4242);
         QVERIFY(read->written.isValid());
 
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("refusing to record host")));
-        QVERIFY(!directory.writeRecord(QStringLiteral("plasmazones"), QStringLiteral("relative.json"), 1));
+        QVERIFY(!directory.writeRecord(QStringLiteral("sample"), QStringLiteral("relative.json"), 1));
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("refusing to record host")));
         QVERIFY(!directory.writeRecord(QStringLiteral("../x"), QStringLiteral("/a.json"), 1));
         const std::optional<HostRecord> kept = directory.record();
@@ -424,16 +424,15 @@ private Q_SLOTS:
         QTest::addColumn<QString>("configPath");
         QTest::addColumn<qint64>("pid");
         QTest::newRow("id with a trailing newline")
-            << QStringLiteral("plasmazones\n") << QStringLiteral("/a.json") << qint64(1);
-        QTest::newRow("parent segment") << QStringLiteral("plasmazones") << QStringLiteral("/a/../b.json") << qint64(1);
-        QTest::newRow("resource path") << QStringLiteral("plasmazones") << QStringLiteral(":/a.json") << qint64(1);
-        QTest::newRow("negative pid") << QStringLiteral("plasmazones") << QStringLiteral("/a.json") << qint64(-1);
-        QTest::newRow("line feed in the path")
-            << QStringLiteral("plasmazones") << QStringLiteral("/a\nb.json") << qint64(1);
+            << QStringLiteral("sample\n") << QStringLiteral("/a.json") << qint64(1);
+        QTest::newRow("parent segment") << QStringLiteral("sample") << QStringLiteral("/a/../b.json") << qint64(1);
+        QTest::newRow("resource path") << QStringLiteral("sample") << QStringLiteral(":/a.json") << qint64(1);
+        QTest::newRow("negative pid") << QStringLiteral("sample") << QStringLiteral("/a.json") << qint64(-1);
+        QTest::newRow("line feed in the path") << QStringLiteral("sample") << QStringLiteral("/a\nb.json") << qint64(1);
         QTest::newRow("last C0 control in the path")
-            << QStringLiteral("plasmazones") << QStringLiteral("/a\u001Fb.json") << qint64(1);
+            << QStringLiteral("sample") << QStringLiteral("/a\u001Fb.json") << qint64(1);
         QTest::newRow("delete in the path")
-            << QStringLiteral("plasmazones") << QStringLiteral("/a\u007Fb.json") << qint64(1);
+            << QStringLiteral("sample") << QStringLiteral("/a\u007Fb.json") << qint64(1);
     }
 
     void refusesToWriteABadRecord()
@@ -450,7 +449,7 @@ private Q_SLOTS:
     void recordsACleanedPath()
     {
         const HostDirectory directory(QStringLiteral("placement"));
-        QVERIFY(directory.writeRecord(QStringLiteral("plasmazones"), QStringLiteral("/a//b/./c.json"), 0));
+        QVERIFY(directory.writeRecord(QStringLiteral("sample"), QStringLiteral("/a//b/./c.json"), 0));
         const std::optional<HostRecord> read = directory.record();
         QVERIFY(read);
         QCOMPARE(read->configPath, QStringLiteral("/a/b/c.json"));
@@ -537,7 +536,7 @@ private Q_SLOTS:
 
     void resolvesInOrder()
     {
-        const HostDescriptor kde = descriptor(QStringLiteral("plasmazones"), {QStringLiteral("KDE")});
+        const HostDescriptor kde = descriptor(QStringLiteral("sample"), {QStringLiteral("KDE")});
         const HostDescriptor phosphor = descriptor(QStringLiteral("phosphor"), {QStringLiteral("Phosphor")});
         const HostDescriptor alsoKde = descriptor(QStringLiteral("other"), {QStringLiteral("kde")});
         const QList<HostDescriptor> both = {kde, phosphor};
@@ -579,14 +578,14 @@ private Q_SLOTS:
         // With one host for the desktop, a stale record leaves it chosen.
         r = HostDirectory::resolve(both, record(QStringLiteral("phosphor"), 7), 9, onKde);
         QVERIFY(r.host);
-        QCOMPARE(r.host->id, QStringLiteral("plasmazones"));
+        QCOMPARE(r.host->id, QStringLiteral("sample"));
         QCOMPARE(r.configPath, kde.resolvedConfigPath());
         QVERIFY(r.running);
 
         // A record for a host that is no longer installed is ignored.
         r = HostDirectory::resolve(both, record(QStringLiteral("gone"), 0), 0, onKde);
         QVERIFY(r.host);
-        QCOMPARE(r.host->id, QStringLiteral("plasmazones"));
+        QCOMPARE(r.host->id, QStringLiteral("sample"));
 
         // 4. The one descriptor for this desktop, ignoring case.
         r = HostDirectory::resolve(both, std::nullopt, 0, {QStringLiteral("phosphor")});
@@ -608,7 +607,7 @@ private Q_SLOTS:
 
     void keepsARecordToTheDesktopsItsHostServes()
     {
-        const HostDescriptor kde = descriptor(QStringLiteral("plasmazones"), {QStringLiteral("KDE")});
+        const HostDescriptor kde = descriptor(QStringLiteral("sample"), {QStringLiteral("KDE")});
         const HostDescriptor phosphor = descriptor(QStringLiteral("phosphor"), {QStringLiteral("Phosphor")});
         const HostDescriptor anywhere = descriptor(QStringLiteral("anywhere"), {});
         const QList<HostDescriptor> both = {kde, phosphor};
@@ -618,18 +617,18 @@ private Q_SLOTS:
         // with nothing owning the name: the desktop decides.
         HostResolution r = HostDirectory::resolve(both, record(QStringLiteral("phosphor"), 7), 0, onKde);
         QVERIFY(r.host);
-        QCOMPARE(r.host->id, QStringLiteral("plasmazones"));
+        QCOMPARE(r.host->id, QStringLiteral("sample"));
         QCOMPARE(r.configPath, kde.resolvedConfigPath());
         QVERIFY(!r.running);
 
         // So is a user's choice of it, with and without an owner.
         r = HostDirectory::resolve(both, record(QStringLiteral("phosphor"), 0), 0, onKde);
         QVERIFY(r.host);
-        QCOMPARE(r.host->id, QStringLiteral("plasmazones"));
+        QCOMPARE(r.host->id, QStringLiteral("sample"));
         QCOMPARE(r.configPath, kde.resolvedConfigPath());
         r = HostDirectory::resolve(both, record(QStringLiteral("phosphor"), 0), 9, onKde);
         QVERIFY(r.host);
-        QCOMPARE(r.host->id, QStringLiteral("plasmazones"));
+        QCOMPARE(r.host->id, QStringLiteral("sample"));
         QCOMPARE(r.configPath, kde.resolvedConfigPath());
 
         // In its own session the same record wins, whatever the case of the
@@ -663,8 +662,8 @@ private Q_SLOTS:
         // The documented flow, through the record on disk: resolve() offers
         // candidates, the module records the user's answer with pid 0, and
         // the next resolve() returns that host whether or not a host runs.
-        QVERIFY(install(QStringLiteral("system"), QStringLiteral("plasmazones.json"),
-                        R"({ "Id": "plasmazones", "Name": "PlasmaZones", "BusName": "b", "Backend": "json",
+        QVERIFY(install(QStringLiteral("system"), QStringLiteral("sample.json"),
+                        R"({ "Id": "sample", "Name": "Sample", "BusName": "b", "Backend": "json",
                      "ConfigPath": "$XDG_CONFIG_HOME/pz.json", "Desktops": ["KDE"] })"));
         QVERIFY(install(QStringLiteral("system"), QStringLiteral("other.json"),
                         R"({ "Id": "other", "Name": "Other", "BusName": "b", "Backend": "json",

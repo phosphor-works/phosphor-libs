@@ -19,7 +19,7 @@ private Q_SLOTS:
 
     void onlyOneDirectoryNameIsValid()
     {
-        QVERIFY(PhosphorPaths::isValidDirectoryName(QStringLiteral("plasmazones")));
+        QVERIFY(PhosphorPaths::isValidDirectoryName(QStringLiteral("example-app")));
         QVERIFY(PhosphorPaths::isValidDirectoryName(QStringLiteral("my app.v2")));
         const QStringList refused{QString(),
                                   QStringLiteral("   "),

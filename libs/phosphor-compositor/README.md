@@ -16,7 +16,7 @@ for placement only.
 The scope is what a plugin needs to place windows. `DaemonClient` speaks the `WindowTracking`, `WindowDrag`,
 `Tiling`, `LayoutRegistry`, `Screen`, `Settings` and `CompositorBridge` interfaces. The helpers cover title-bar
 ownership, float and zone caches, trigger parsing and rounding that is safe under scaling. The plugin draws all its
-visuals itself. In PlasmaZones, the overlay, decoration and animation rendering in `kwin-effect/` uses
+visuals itself. A KWin effect, for example, renders its overlays, decorations and animations with
 `phosphor-rendering` / `phosphor-shaders` / `phosphor-animation`. This library wraps none of it.
 
 A compositor plugin does these steps:
@@ -37,8 +37,8 @@ A compositor plugin does these steps:
 - the geometry, raise, activate, float and snap-assist signals, which it dispatches to the handlers
 
 `DaemonClient` is not a complete client. The plugin's own D-Bus code makes the other calls of the daemon, for
-example window metadata, frame geometry, and the `Snap`, `Scrolling` and `Control` interfaces. The PlasmaZones KWin
-effect makes all of its D-Bus calls itself and does not use `DaemonClient`. The plugin never touches placement logic
+example window metadata, frame geometry, and the `Snap`, `Scrolling` and `Control` interfaces. A plugin can also make
+all of its D-Bus calls itself and not use `DaemonClient`. The plugin never touches placement logic
 directly. The daemon decides *where*, and the plugin applies *how*.
 
 ## Key types
@@ -106,7 +106,7 @@ class MyPlugin : public PhosphorCompositor::IGeometryHandler,
 
 | Compositor | Adapter | Location |
 |------------|---------|----------|
-| KWin 6 | `KWinCompositorBridge` | PlasmaZones' `kwin-effect/compositor/compositorbridge.{h,cpp}` |
+| KWin 6 | `KWinCompositorBridge` | The KWin effect of the app |
 
 ## Architecture
 

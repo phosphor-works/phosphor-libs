@@ -33,6 +33,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
   `clampLegSeed()` and the `iLegSeed` member that it fills. A host that does not link phosphor-animation can now
   draw a seed, for a leg or for an event that it gives with its age. `AnimationShaderContract::drawLegSeed` names
   the same function, so the code that calls it does not change.
+- phosphor-registry: the interface id of a bar widget plugin (`PhosphorRegistryBarWidgetPlugin_iid`) is
+  `org.phosphor_works.BarWidget/1`. A plugin that has the macro in its `Q_PLUGIN_METADATA` only needs a rebuild.
+- The JSON schemas in `data/schemas/` have the id `urn:phosphor-works:schema:<name>` and a title with no app name.
+- No library, test, document or comment names an app of the suite. `tools/check-app-names.py`, which the CI runs,
+  fails on an app name. The release history of this file is the only exception.
 
 ### Fixed
 

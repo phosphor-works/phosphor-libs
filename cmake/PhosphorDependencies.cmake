@@ -3,7 +3,7 @@
 #
 # The third-party sources the libraries build from, each pinned to one archive
 # by version, URL and SHA-256. This file is the only place these pins live. An
-# app that builds this tree from source (PlasmaZones) repeats the URL and hash
+# app that builds this tree from source repeats the URL and hash
 # of each archive in its packaging recipes, and its dep-pins conventions rule
 # reads them from here, at the commit the app pins.
 #
@@ -47,12 +47,10 @@
 #
 # Bumping a pin: change its VERSION, URL, FILE and SHA256 together, with the
 # hash taken from a download you checked, never from whatever the next
-# configure fetched. Then, in PlasmaZones, run
-#   PHOSPHOR_LIBS_DIR=<this checkout> tools/check-conventions.py
-# (without the variable, the check reads the phosphor-libs commit PlasmaZones
-# pins now). Its dep-pins rule names every packaging recipe there that does
-# not carry the new pin, and every recipe that still fetches an archive no
-# pin names, as after replacing one dependency with another.
+# configure fetched. Then run the dep-pins check of each app that repeats the
+# pins in its recipes, against this checkout. It names every packaging recipe
+# that does not carry the new pin, and every recipe that still fetches an
+# archive no pin names, as after replacing one dependency with another.
 
 include_guard(GLOBAL)
 

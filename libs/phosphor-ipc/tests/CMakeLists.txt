@@ -6,7 +6,7 @@ find_package(Qt6 REQUIRED COMPONENTS Test Network)
 # Shared test isolation: a private D-Bus session (so a test that touches D-Bus
 # cannot activate the INSTALLED daemon, which then holds the test's stdout pipe
 # open and hangs ctest after the test itself passed) plus a per-target XDG
-# sandbox (so nothing writes into the developer's real ~/.config/plasmazones).
+# sandbox (so nothing writes into the developer's real ~/.config).
 # CMAKE_CURRENT_LIST_DIR, not CMAKE_SOURCE_DIR: the latter is the repo root
 # in-tree but this LIBRARY's directory in a standalone configure, so the include
 # looked for libs/<lib>/cmake/PhosphorTestIsolation.cmake and hard-failed at
@@ -80,7 +80,7 @@ phosphoripc_add_test(test_phosphor_ipc_umask)
 set_target_properties(test_phosphor_ipc_umask PROPERTIES ENABLE_EXPORTS ON)
 
 # The command-line client runs as a child process, as an app's program
-# (lambentctl) runs, against the router of the test.
+# runs, against the router of the test.
 add_executable(phosphor_ipc_cli_fixture phosphor_ipc_cli_fixture.cpp)
 target_link_libraries(phosphor_ipc_cli_fixture PRIVATE PhosphorIpc::PhosphorIpcCli)
 # The test also calls runCommand() in its own process.
