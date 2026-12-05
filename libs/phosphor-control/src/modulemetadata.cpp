@@ -332,6 +332,36 @@ std::optional<PageRegistry::PageVisibility> visibilityFromString(const QString& 
     return std::nullopt;
 }
 
+// The `Anchors` list of a page or an extension. A bad entry is reported once
+// and skipped, so the anchors after it are still read. An anchor that does
+// not match the pattern is reported and kept.
+QStringList anchorList(const QJsonObject& object, const QString& where, QStringList* problems)
+{
+    QStringList result;
+    QSet<QString> seen;
+    bool reportedNonString = false;
+    const QJsonArray anchors = arrayValue(object, QLatin1String("Anchors"), where, problems);
+    for (const QJsonValue& value : anchors) {
+        if (!value.isString() || value.toString().isEmpty()) {
+            if (!reportedNonString) {
+                problems->append(QStringLiteral("%1every \"Anchors\" entry must be a non-empty string").arg(where));
+                reportedNonString = true;
+            }
+            continue;
+        }
+        const QString anchor = value.toString();
+        if (!anchorPattern().match(anchor).hasMatch()) {
+            problems->append(QStringLiteral("%1anchor %2 must match [A-Za-z0-9][A-Za-z0-9._-]*").arg(where, anchor));
+        } else if (seen.contains(anchor)) {
+            problems->append(QStringLiteral("%1anchor %2 is listed twice").arg(where, anchor));
+            continue;
+        }
+        seen.insert(anchor);
+        result.append(anchor);
+    }
+    return result;
+}
+
 } // namespace
 
 ModuleMetadata ModuleMetadata::parse(const QJsonObject& json, const QLocale& locale, QStringList* errors,
@@ -450,29 +480,7 @@ ModuleMetadata ModuleMetadata::parse(const QJsonObject& json, const QLocale& loc
         // A bad anchor is reported and the page kept, so the search entries
         // and children that name the page do not each add an error of their
         // own. The module is refused either way.
-        // A bad entry is reported once and skipped, so the anchors after it
-        // are still read.
-        QSet<QString> anchorSet;
-        bool reportedNonString = false;
-        const QJsonArray anchors = arrayValue(object, QLatin1String("Anchors"), where, &problems);
-        for (const QJsonValue& value : anchors) {
-            if (!value.isString() || value.toString().isEmpty()) {
-                if (!reportedNonString) {
-                    problems.append(QStringLiteral("%1every \"Anchors\" entry must be a non-empty string").arg(where));
-                    reportedNonString = true;
-                }
-                continue;
-            }
-            const QString anchor = value.toString();
-            if (!anchorPattern().match(anchor).hasMatch()) {
-                problems.append(QStringLiteral("%1anchor %2 must match [A-Za-z0-9][A-Za-z0-9._-]*").arg(where, anchor));
-            } else if (anchorSet.contains(anchor)) {
-                problems.append(QStringLiteral("%1anchor %2 is listed twice").arg(where, anchor));
-                continue;
-            }
-            anchorSet.insert(anchor);
-            page.anchors.append(anchor);
-        }
+        page.anchors = anchorList(object, where, &problems);
         if (const auto visibility = object.constFind(QLatin1String("Visibility")); visibility != object.constEnd()) {
             const auto parsed = visibilityFromString(visibility->toString());
             if (!visibility->isString() || !parsed) {
@@ -658,6 +666,7 @@ ModuleMetadata ModuleMetadata::parse(const QJsonObject& json, const QLocale& loc
         extension.name = localized(object, QLatin1String("Name"), Localizable::String, variants).toString();
         extension.keywords = stringList(localized(object, QLatin1String("Keywords"), Localizable::List, variants));
         extension.order = integerValue(object, QLatin1String("Order"), 0, where, &problems);
+        extension.anchors = anchorList(object, where, &problems);
         checkLocalizableText(object, ModuleMetadataKeys::Extension, where, &problems);
         noteUnknownKeys(object, ModuleMetadataKeys::Extension, where, &notes);
         if (problems.size() != problemsBefore) {
@@ -703,6 +712,25 @@ ModuleMetadata ModuleMetadata::parse(const QJsonObject& json, const QLocale& loc
         extensionIds.insert(extension.id);
         metadata.extensions.append(extension);
     }
+    // The host scopes the anchors of every extension of the module as
+    // `<module>:<anchor>`, the form of each section's own anchor
+    // (`<module>:<extension>`), so they must not meet each other.
+    {
+        QHash<QString, QString> anchorOwner;
+        for (const ModuleExtensionMetadata& extension : std::as_const(metadata.extensions)) {
+            for (const QString& anchor : extension.anchors) {
+                if (extensionIds.contains(anchor)) {
+                    problems.append(QStringLiteral("extension %1: anchor %2 is the id of an extension of the module")
+                                        .arg(extension.id, anchor));
+                } else if (const auto owner = anchorOwner.constFind(anchor); owner != anchorOwner.cend()) {
+                    problems.append(QStringLiteral("extension %1: anchor %2 is also an anchor of extension %3")
+                                        .arg(extension.id, anchor, *owner));
+                } else {
+                    anchorOwner.insert(anchor, extension.id);
+                }
+            }
+        }
+    }
 
     // The page among @p pageId and its local parents that shows only in
     // simple mode, or empty. PageRegistry hides a page in a mode when any of
@@ -723,13 +751,18 @@ ModuleMetadata ModuleMetadata::parse(const QJsonObject& json, const QLocale& loc
         objectsIn(arrayValue(json, QLatin1String("Search"), top, &problems), QLatin1String("Search"), &problems);
     for (const QJsonObject& object : search) {
         ModuleSearchEntryMetadata entry;
+        // An entry on a section of another module's page is named by its
+        // extension, as `extension <id>#<anchor>`.
+        const QString onWhat = object.contains(QLatin1String("Extension"))
+            ? QStringLiteral("extension ") + object.value(QLatin1String("Extension")).toString()
+            : object.value(QLatin1String("Page")).toString();
         const QString where =
-            QStringLiteral("search entry %1#%2: ")
-                .arg(object.value(QLatin1String("Page")).toString(), object.value(QLatin1String("Anchor")).toString());
+            QStringLiteral("search entry %1#%2: ").arg(onWhat, object.value(QLatin1String("Anchor")).toString());
         // A key of the wrong type is reported once, by the reader below,
         // rather than again by the checks that would read its empty value.
         const qsizetype problemsBefore = problems.size();
         entry.page = stringValue(object, QLatin1String("Page"), where, &problems);
+        entry.extension = stringValue(object, QLatin1String("Extension"), where, &problems);
         entry.anchor = stringValue(object, QLatin1String("Anchor"), where, &problems);
         const QString kind = object.contains(QLatin1String("Kind"))
             ? stringValue(object, QLatin1String("Kind"), where, &problems)
@@ -750,7 +783,8 @@ ModuleMetadata ModuleMetadata::parse(const QJsonObject& json, const QLocale& loc
         if (problems.size() != problemsBefore) {
             continue;
         }
-        const QString at = entry.page + QLatin1Char('#') + entry.anchor;
+        const QString at = (entry.extension.isEmpty() ? entry.page : QStringLiteral("extension ") + entry.extension)
+            + QLatin1Char('#') + entry.anchor;
         // A kind a newer PhosphorControl added. What that version asks of one is unknown
         // here, so the entry is left out with a warning rather than checked
         // against this PhosphorControl's rules and costing the module its pages.
@@ -762,7 +796,11 @@ ModuleMetadata ModuleMetadata::parse(const QJsonObject& json, const QLocale& loc
             continue;
         }
         entry.section = kind == QLatin1String("Section");
-        if (entry.page.isEmpty()) {
+        if (!entry.page.isEmpty() && !entry.extension.isEmpty()) {
+            problems.append(QStringLiteral("search entry %1 has both \"Page\" and \"Extension\"").arg(at));
+            continue;
+        }
+        if (entry.page.isEmpty() && entry.extension.isEmpty()) {
             problems.append(QStringLiteral("search entry %1 has no \"Page\"").arg(at));
             continue;
         }
@@ -770,13 +808,24 @@ ModuleMetadata ModuleMetadata::parse(const QJsonObject& json, const QLocale& loc
             problems.append(QStringLiteral("search entry %1 has no \"Anchor\"").arg(at));
             continue;
         }
-        const ModulePageMetadata* const target = byId.value(entry.page);
-        if (!target) {
+        if (!entry.extension.isEmpty()) {
+            const ModuleExtensionMetadata* const section = metadata.extension(entry.extension);
+            if (!section) {
+                problems.append(QStringLiteral("search entry %1 is on extension %2, which the module does not declare")
+                                    .arg(at, entry.extension));
+                continue;
+            }
+            if (!section->anchors.contains(entry.anchor)) {
+                problems.append(
+                    QStringLiteral("search entry %1 names anchor %2, which extension %3 does not list in \"Anchors\"")
+                        .arg(at, entry.anchor, entry.extension));
+                continue;
+            }
+        } else if (const ModulePageMetadata* const target = byId.value(entry.page); !target) {
             problems.append(
                 QStringLiteral("search entry %1 is on page %2, which the module does not declare").arg(at, entry.page));
             continue;
-        }
-        if (!target->anchors.contains(entry.anchor)) {
+        } else if (!target->anchors.contains(entry.anchor)) {
             problems.append(
                 QStringLiteral("search entry %1 names anchor %2, which page %3 does not list in \"Anchors\"")
                     .arg(at, entry.anchor, entry.page));
@@ -787,7 +836,7 @@ ModuleMetadata ModuleMetadata::parse(const QJsonObject& json, const QLocale& loc
             problems.append(QStringLiteral("search entry %1 has no \"Title\"").arg(at));
             continue;
         }
-        if (entry.advancedOnly) {
+        if (entry.advancedOnly && entry.extension.isEmpty()) {
             if (const QString simpleOnly = simpleOnlyPage(entry.page); !simpleOnly.isEmpty()) {
                 problems.append(QStringLiteral("search entry %1 is AdvancedOnly, but page %2 shows only in simple "
                                                "mode, so search never offers it")

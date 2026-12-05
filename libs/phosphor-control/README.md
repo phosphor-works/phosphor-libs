@@ -167,6 +167,7 @@ with these keys:
 | `Slot` | The slot on that page. |
 | `TargetVersion` | The version of the slot that the extension was built for (1 by default). |
 | `Name` | The name of the extension. |
+| `Anchors` | The anchors of the rows in the section, for search entries of the module (see "Search before loading"). |
 
 Each page offers `top`, `bottom`, and `before:<anchor>` / `after:<anchor>` for each entry of its `Anchors` list. All
 of them are at the version of the reserved `anchors` extension point of the page (1 when the page declares none). A
@@ -195,8 +196,8 @@ When the module is the cause, the card has a button to the own page of the modul
 ExtensionSlot {
     Layout.fillWidth: true
     settingsApp: page.settingsApp
-    pageId: "placement:snapping/behavior"
-    slot: "after:drag-modifier"
+    pageId: "input:pointer/behavior"
+    slot: "after:acceleration"
 }
 ```
 
@@ -224,6 +225,17 @@ install(TARGETS control_module_mine DESTINATION ${KDE_INSTALL_QTPLUGINDIR}/phosp
 
 ```cpp
 Q_PLUGIN_METADATA(IID PhosphorControlModule_iid FILE "module_metadata.json")
+```
+
+An app can also build a module into itself, with no plugin. Pass `RESOURCE` with an absolute resource path. The
+function then puts the generated metadata into the target as that Qt resource, and does not check the sources, because
+moc embeds nothing. The app reads the resource and gives it to `ModuleMetadata::parse()`:
+
+```cmake
+phosphor_add_control_module_metadata(myapp
+    METADATA modules/general.json
+    TS_FILES translations/control-module-general_de.ts
+    RESOURCE /myapp/modules/general.json)
 ```
 
 Metadata that is not valid fails the build. A warning, such as a key that this PhosphorControl does not know, shows
@@ -269,7 +281,9 @@ Thus a `Key[zh]` written by hand counts as Simplified Chinese. It stops a `zh`, 
 because `Key[no]` is never selected.
 
 The build leaves out an unfinished translation, but `lrelease` ships it unless you give `-nounfinished`. Give that
-option, so that the pages of a module use the same language as its sidebar entry.
+option, so that the pages of a module use the same language as its sidebar entry. A module whose catalogs ship their
+unfinished translations passes `UNFINISHED` instead. The build then also adds each unfinished translation that is not
+empty.
 
 `MODULE_STRINGS_FILE` holds the strings of the metadata for `lupdate`, in the context `PhosphorControlModule`. The
 build writes it (the target `<target>_module_metadata`), so the `lupdate` target depends on that target:
@@ -318,6 +332,9 @@ At start, the host indexes each module from its metadata (`ModuleHost::setSearch
 - each `Search` entry (a setting or section at one of the `Anchors` of the page)
 - each active extension, as a section of its page, at the anchor `<module>:<extension>`. The `ExtensionFrame` of the
   section registers that anchor with the reveal registry of the page.
+- each `Search` entry that names an `Extension` in place of a `Page`: a row of that section, on its page, while the
+  extension is active. The anchor must be in the `Anchors` of the extension, and the host scopes it as
+  `<module>:<anchor>`. The QML of the section registers the scoped anchor of each row.
 
 The entries are in the sidebar order of their pages. This order decides ties and what a result limit removes. A page
 whose module failed, or was turned off after a crash, keeps only its own page result. That result opens the

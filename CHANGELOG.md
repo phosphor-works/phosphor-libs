@@ -10,6 +10,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Added
+
+- phosphor-control: an app can build a control module into itself. `phosphor_add_control_module_metadata(RESOURCE
+  <path>)` puts the generated metadata, with its translations, into the target as a Qt resource, for
+  `ModuleMetadata::parse()`.
+- phosphor-control: `phosphor_add_control_module_metadata(UNFINISHED)` (the tool option `--unfinished`) also adds
+  each unfinished translation that is not empty, as `lrelease` ships it by default.
+- phosphor-control: a module can list search entries for the rows of a section that it adds to the page of another
+  module. An extension lists the anchors of its rows in `Anchors`, and a `Search` entry names the `Extension` in place
+  of a `Page`. `ModuleHost` indexes each row on the target page, at `<module>:<anchor>`, while the extension is
+  active.
+
 ### Fixed
 
 - phosphor-control: `AboutPageShell` no longer logs "Cannot specify left, right, and horizontalCenter anchors" when

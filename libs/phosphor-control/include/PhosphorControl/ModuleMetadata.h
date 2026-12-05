@@ -25,7 +25,7 @@ struct PHOSPHORCONTROL_EXPORT ModuleCategoryMetadata
 /// One page of a module, as its metadata describes it.
 struct PHOSPHORCONTROL_EXPORT ModulePageMetadata
 {
-    /// Local to the module: `snapping` or `snapping/behavior`.
+    /// Local to the module: `pointer` or `pointer/behavior`.
     QString id;
     QString name;
     QString icon;
@@ -91,6 +91,14 @@ struct PHOSPHORCONTROL_EXPORT ModuleExtensionMetadata
     /// extension is active.
     QStringList keywords;
     int order = 0;
+    /// The anchors of the rows in the section, which a search entry of the
+    /// module can land on (ModuleSearchEntryMetadata::extension). They match
+    /// the pattern of a page anchor. On the target page, the host scopes each
+    /// one as `<module>:<anchor>`, the form of the section's own anchor, so
+    /// it never meets an anchor of the page. Thus an anchor must not be the
+    /// id of an extension of the module, and no two extensions of the module
+    /// list one anchor.
+    QStringList anchors;
 };
 
 /// A static search target on one of the module's pages: a setting or section
@@ -98,9 +106,15 @@ struct PHOSPHORCONTROL_EXPORT ModuleExtensionMetadata
 /// search finds them before the module loads.
 struct PHOSPHORCONTROL_EXPORT ModuleSearchEntryMetadata
 {
-    /// The module's local page id.
+    /// The module's local page id. Empty when the entry is on a section that
+    /// the module adds to another module's page (`extension`).
     QString page;
-    /// One of that page's anchors.
+    /// The local id of one of the module's extensions, in place of `page`:
+    /// the entry is a row of that section, on the extension's target page,
+    /// while the extension is active. Exactly one of `page` and `extension`
+    /// is set.
+    QString extension;
+    /// One of the anchors of the page, or of the extension.
     QString anchor;
     /// `"Kind": "Section"`. `"Setting"`, the default, leaves it false. A
     /// kind this PhosphorControl does not know is a warning, and parse() leaves that
@@ -117,22 +131,24 @@ struct PHOSPHORCONTROL_EXPORT ModuleSearchEntryMetadata
 /// The metadata a control module embeds with Q_PLUGIN_METADATA:
 ///
 ///     {
-///       "Id": "plasmazones", "ApiVersion": 1,
-///       "Name": "KWin and Plasma", "Name[de]": "KWin und Plasma",
-///       "Description": "...", "Icon": "org.phosphor_works.PlasmaZones",
-///       "Category": "window-management", "Parent": "placement", "Order": 20,
-///       "Keywords": ["kwin"], "TranslationDomain": "control-module-plasmazones",
+///       "Id": "display", "ApiVersion": 1,
+///       "Name": "Display", "Name[de]": "Anzeige",
+///       "Description": "...", "Icon": "video-display",
+///       "Category": "hardware", "Parent": "devices", "Order": 20,
+///       "Keywords": ["screen"], "TranslationDomain": "control-module-display",
 ///       "Categories": [{"Id": "...", "Name": "...", "Icon": "...", "Order": 0}],
-///       "Pages": [{"Id": "effect", "Name": "KWin Effect", "Icon": "...",
-///                  "Parent": "", "Category": "", "Keywords": ["blur"],
+///       "Pages": [{"Id": "colors", "Name": "Colors", "Icon": "...",
+///                  "Parent": "", "Category": "", "Keywords": ["gamma"],
 ///                  "Visibility": "AdvancedOnly", "DividerAfter": false,
-///                  "Counterpart": "", "Anchors": ["blur"]}],
-///       "ExtensionPoints": [{"Page": "effect", "Id": "outline", "Version": 1}],
-///       "Extensions": [{"Id": "snap-assist", "Target": "placement:snapping/behavior",
-///                       "Slot": "after:drag-modifier", "TargetVersion": 1,
-///                       "Name": "KWin snap assist", "Keywords": ["assist"], "Order": 10}],
-///       "Search": [{"Page": "effect", "Anchor": "blur", "Kind": "Setting", "Title": "Blur",
-///                   "Keywords": ["frost"], "AdvancedOnly": false}],
+///                  "Counterpart": "", "Anchors": ["gamma"]}],
+///       "ExtensionPoints": [{"Page": "colors", "Id": "profile", "Version": 1}],
+///       "Extensions": [{"Id": "night-light", "Target": "input:pointer/behavior",
+///                       "Slot": "after:acceleration", "TargetVersion": 1,
+///                       "Name": "Night light", "Keywords": ["warm"], "Order": 10,
+///                       "Anchors": ["temperature"]}],
+///       "Search": [{"Page": "colors", "Anchor": "gamma", "Kind": "Setting", "Title": "Gamma",
+///                   "Keywords": ["brightness"], "AdvancedOnly": false},
+///                  {"Extension": "night-light", "Anchor": "temperature", "Title": "Color temperature"}],
 ///       "SearchProviders": false
 ///     }
 ///
@@ -179,7 +195,8 @@ struct PHOSPHORCONTROL_EXPORT ModuleSearchEntryMetadata
 /// as warnings, not errors, so metadata written for a newer PhosphorControl still loads.
 ///
 /// Anchors match `[A-Za-z0-9][A-Za-z0-9._-]*`, and a search entry's anchor
-/// must be one its page lists. `SearchProviders` says the module registers
+/// must be one its page lists, or, for an entry with `Extension` in place of
+/// `Page`, one its extension lists. `SearchProviders` says the module registers
 /// dynamic search providers, so the host loads it the first time the user
 /// searches.
 struct PHOSPHORCONTROL_EXPORT ModuleMetadata

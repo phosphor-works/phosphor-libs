@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 # phosphor_add_control_module_metadata(<target> METADATA <metadata.json>
-#                                      [TS_FILES <file.ts>...] [ALLOW_INVALID])
+#                                      [TS_FILES <file.ts>...] [ALLOW_INVALID]
+#                                      [UNFINISHED] [RESOURCE <resource path>])
 #
 # Generates a control module's metadata for the plugin <target>, with the
 # phosphor-control-metadata tool, into ${CMAKE_CURRENT_BINARY_DIR}/<target>_module/:
@@ -52,7 +53,9 @@
 # Simplified Chinese and holds off a zh, zh_CN or zh_Hans catalog. Such a key
 # uses the code Qt gives the language (nb, not no). Only finished translations
 # are used, so a module whose pages and sidebar entry should agree passes
-# -nounfinished to lrelease.
+# -nounfinished to lrelease. With UNFINISHED, an unfinished translation that
+# is not empty is used too, as lrelease does by default, for a module whose
+# catalogs ship that way.
 #
 # The function refuses a setup in which moc could embed some other file
 # named module_metadata.json: METADATA itself under that name, or such a file
@@ -62,6 +65,12 @@
 # the metadata changes. That dependency is kept per directory, so two
 # modules in one directory cannot compile the same plugin source file: give
 # each its own path to it, for example a symbolic link.
+#
+# RESOURCE is for a module that is built into an app, not a plugin. The
+# generated metadata then goes into <target> as the Qt resource at
+# <resource path> (absolute, such as /myapp/modules/general.json), which the
+# app reads and passes to ModuleMetadata::parse(). The checks of the sources
+# above do not apply, because moc embeds nothing.
 #
 # PHOSPHOR_CONTROL_METADATA_EXECUTABLE, when set, names a phosphor-control-metadata
 # that runs on the build machine, used in place of PhosphorControl's own, for a
@@ -82,7 +91,7 @@ function(phosphor_add_control_module_metadata target)
     set(fn "phosphor_add_control_module_metadata(${target})")
     # PARSE_ARGV keeps an empty argument, which the caller may pass for an
     # empty TS_FILES list, and does not split one that holds a ';'.
-    cmake_parse_arguments(PARSE_ARGV 1 ARG "ALLOW_INVALID" "METADATA" "TS_FILES")
+    cmake_parse_arguments(PARSE_ARGV 1 ARG "ALLOW_INVALID;UNFINISHED" "METADATA;RESOURCE" "TS_FILES")
     if(DEFINED ARG_UNPARSED_ARGUMENTS)
         message(FATAL_ERROR "${fn}: unexpected arguments: ${ARG_UNPARSED_ARGUMENTS}")
     endif()
@@ -140,6 +149,10 @@ function(phosphor_add_control_module_metadata target)
     if(ARG_ALLOW_INVALID)
         set(flags --allow-invalid)
     endif()
+    set(localizeFlags "")
+    if(ARG_UNFINISHED)
+        set(localizeFlags --unfinished)
+    endif()
 
     set(outDir "${CMAKE_CURRENT_BINARY_DIR}/${target}_module")
     set(metadataOut "${outDir}/module_metadata.json")
@@ -153,7 +166,7 @@ function(phosphor_add_control_module_metadata target)
     add_custom_command(OUTPUT "${stamp}"
         BYPRODUCTS "${metadataOut}" "${anchorsOut}" "${stringsOut}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${outDir}"
-        COMMAND ${tool} ${flags} localize "${source}" "${metadataOut}" ${catalogs}
+        COMMAND ${tool} ${flags} ${localizeFlags} localize "${source}" "${metadataOut}" ${catalogs}
         COMMAND ${tool} ${flags} anchors "${source}" "${anchorsOut}"
         COMMAND ${tool} ${flags} strings "${source}" "${stringsOut}"
         COMMAND ${CMAKE_COMMAND} -E touch "${stamp}"
@@ -169,6 +182,22 @@ function(phosphor_add_control_module_metadata target)
         MODULE_METADATA_FILE "${metadataOut}"
         MODULE_ANCHORS_FILE "${anchorsOut}"
         MODULE_STRINGS_FILE "${stringsOut}")
+
+    if(DEFINED ARG_RESOURCE)
+        if(NOT ARG_RESOURCE MATCHES "^/[^/].*[^/]$")
+            message(FATAL_ERROR "${fn}: RESOURCE must be an absolute resource path to a file, such as "
+                                "/myapp/modules/${target}.json, not \"${ARG_RESOURCE}\"")
+        endif()
+        get_filename_component(resourcePrefix "${ARG_RESOURCE}" DIRECTORY)
+        get_filename_component(resourceName "${ARG_RESOURCE}" NAME)
+        set_source_files_properties("${metadataOut}" TARGET_DIRECTORY ${target}
+            PROPERTIES GENERATED TRUE QT_RESOURCE_ALIAS "${resourceName}")
+        qt_add_resources(${target} "${target}_module_metadata"
+            PREFIX "${resourcePrefix}"
+            FILES "${metadataOut}")
+        return()
+    endif()
+
     target_include_directories(${target} BEFORE PRIVATE "${outDir}")
 
     # CMAKE_INCLUDE_CURRENT_DIR puts the target's own directories ahead of

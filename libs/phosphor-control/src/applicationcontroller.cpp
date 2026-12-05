@@ -392,9 +392,8 @@ void ApplicationController::applyAll()
     // domains 1..N-1 stay applied and N+1..M get their normal apply
     // call. StagingDomain::apply has a `void` return, so a domain that
     // wants to surface a partial-failure must do so via its own
-    // signalling (see PlasmaZones::SettingsStagingDomain for an example
-    // that keeps `isDirty()` true on failure so the global dirty flag
-    // remains set and the user can retry).
+    // signalling, for example by keeping `isDirty()` true on failure, so
+    // the global dirty flag remains set and the user can retry.
     //
     // Snapshot m_domains before iterating: each domain->apply() fires
     // dirtyChanged synchronously, which routes through onDomainDirtyChanged
