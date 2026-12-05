@@ -83,10 +83,10 @@ set(PHOSPHOR_TEST_DEPS phosphor-shader-packs)
 # phosphor-works/phosphor-shader-packs), whose surface packs phosphor-surface's
 # tests load to check the library against the packs the apps ship. A commit,
 # not a release, so VERSION is the commit hash.
-set(PHOSPHOR_DEP_phosphor-shader-packs_VERSION "45011e148981bfdb9ba6990786bbad9009c4bcc1")
-set(PHOSPHOR_DEP_phosphor-shader-packs_URL "https://github.com/phosphor-works/phosphor-shader-packs/archive/45011e148981bfdb9ba6990786bbad9009c4bcc1.tar.gz")
-set(PHOSPHOR_DEP_phosphor-shader-packs_FILE "phosphor-shader-packs-45011e148981bfdb9ba6990786bbad9009c4bcc1.tar.gz")
-set(PHOSPHOR_DEP_phosphor-shader-packs_SHA256 "2f26ca8acb25fb64600909f95edccbbcf3c149c172a1ce35d37a850bf8c528a2")
+set(PHOSPHOR_DEP_phosphor-shader-packs_VERSION "83f60ea1963569eb975cebfe5b9e43f4da24ae53")
+set(PHOSPHOR_DEP_phosphor-shader-packs_URL "https://github.com/phosphor-works/phosphor-shader-packs/archive/83f60ea1963569eb975cebfe5b9e43f4da24ae53.tar.gz")
+set(PHOSPHOR_DEP_phosphor-shader-packs_FILE "phosphor-shader-packs-83f60ea1963569eb975cebfe5b9e43f4da24ae53.tar.gz")
+set(PHOSPHOR_DEP_phosphor-shader-packs_SHA256 "4b5a6b5cb8884bcf83fae7e0104a8b4a470b6fa543ca2a16009b584245eac99d")
 
 # CPM.cmake itself. An app that adds this tree loads its own pinned CPM first,
 # and that copy is used.
