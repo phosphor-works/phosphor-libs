@@ -29,9 +29,11 @@ PointerFrameState fullFrame()
     state.pressPos = QPointF(100.0, 200.0);
     state.pressSecondsSince = 0.25;
     state.pressButton = 2;
+    state.pressSeed = 0.375f;
     state.releasePos = QPointF(110.0, 210.0);
     state.releaseSecondsSince = 0.10;
     state.releaseButton = 1;
+    state.releaseSeed = 0.625f;
     state.buttons = 5;
     state.idleSeconds = 0.5;
     state.scale = 2.0;
@@ -167,6 +169,16 @@ void TestPointerUniformExtension::testApplyPopulatesEveryDeclaredField()
     const auto flags = vec4At(buffer, offsetof(PointerUniformsTail, uPointerFlags));
     QCOMPARE(flags[0], 1.0f); // cursor sprite bound
     QCOMPARE(flags[1], 96.0f); // reach: 48 logical px at scale 2 — apply must not clobber it
+    QCOMPARE(flags[2], 0.375f); // the seed of the last press
+    QCOMPARE(flags[3], 0.625f); // the seed of the last release
+
+    // The lanes that a frame does not own keep the seeds.
+    ext.setHasCursorSprite(false);
+    ext.setReachLogicalPx(10.0);
+    ext.write(buffer.data(), static_cast<int>(kPointerTailOffset));
+    const auto kept = vec4At(buffer, offsetof(PointerUniformsTail, uPointerFlags));
+    QCOMPARE(kept[2], 0.375f);
+    QCOMPARE(kept[3], 0.625f);
 
     const auto newest = vec4At(buffer, offsetof(PointerUniformsTail, uPointerTrail));
     QCOMPARE(newest[0], 1.0f);

@@ -8,10 +8,12 @@
 #include <PhosphorPointer/phosphorpointer_export.h>
 
 #include <QPointF>
+#include <QRandomGenerator>
 #include <QRectF>
 #include <Qt>
 
 #include <array>
+#include <optional>
 
 namespace PhosphorPointerShaders {
 
@@ -163,6 +165,13 @@ public:
     {
         return m_trailSeconds;
     }
+
+    /// Draws the seeds of presses and releases from a generator of its own,
+    /// started at @p seed, instead of the global one. A host that must render
+    /// the same frames on each run (a reference render) sets it: each click
+    /// still gets a new seed, and the run gives the same seeds each time.
+    /// Survives `reset()`.
+    void setSeedGenerator(quint32 seed);
     /// Minimum gap between two appended samples, in ms. Derived from
     /// `trailSeconds()`, and like it read by the tests rather than the hosts.
     [[nodiscard]] qint64 sampleIntervalMs() const
@@ -274,14 +283,19 @@ private:
     QPointF m_pressPos;
     qint64 m_pressMs = 0;
     int m_pressButton = 0;
+    float m_pressSeed = 0.0f;
     bool m_hasPress = false;
 
     QPointF m_releasePos;
     qint64 m_releaseMs = 0;
     int m_releaseButton = 0;
+    float m_releaseSeed = 0.0f;
     bool m_hasRelease = false;
 
     int m_buttonsMask = 0;
+
+    std::optional<QRandomGenerator> m_seedGenerator; ///< see setSeedGenerator(); global when empty
+    [[nodiscard]] float drawSeed();
 };
 
 } // namespace PhosphorPointerShaders
