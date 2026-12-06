@@ -658,8 +658,12 @@ private Q_SLOTS:
             QVERIFY(plan.changes.isEmpty());
             QCOMPARE(plan.next.packages.value(QStringLiteral("tool")).index, QStringLiteral("main"));
         }
-        // The user can move the package to the other index.
-        const QString why = installer.planAdd(QStringLiteral("extra/tool"), {}, false, plan);
+        // A move to the other index needs the user's word, as a move to
+        // another source does.
+        QCOMPARE(installer.planAdd(QStringLiteral("extra/tool"), {}, false, plan),
+                 QStringLiteral("tool is installed from the package index main. Replace it to take it from the "
+                                "package index extra"));
+        const QString why = installer.planAdd(QStringLiteral("extra/tool"), {}, true, plan);
         QVERIFY2(why.isEmpty(), qPrintable(why));
         QCOMPARE(plan.next.packages.value(QStringLiteral("tool")).version, (Version{1, 1, 0}));
         QCOMPARE(plan.next.packages.value(QStringLiteral("tool")).index, QStringLiteral("extra"));
@@ -780,7 +784,8 @@ private Q_SLOTS:
         QVERIFY(installer.open().isEmpty());
         Plan plan;
         QCOMPARE(installer.planUpdate({QStringLiteral("tool")}, plan),
-                 QStringLiteral("tool: the package index main of tool is not set up"));
+                 QStringLiteral("tool: tool comes from the package index main, which is not set up. Add the index "
+                                "again, or remove tool"));
         const QString why = installer.planRemove(QStringLiteral("tool"), plan);
         QVERIFY2(why.isEmpty(), qPrintable(why));
         QVERIFY(plan.next.packages.isEmpty());
@@ -882,9 +887,207 @@ private Q_SLOTS:
             Plan plan;
             QCOMPARE(installer.planUpdate({}, plan), QStringLiteral("the installer is not open"));
         }
-        m_profile.indexes = {good, withName(QStringLiteral("extra"))};
+        m_profile.indexes = {good, indexAt(QStringLiteral("extra"), QStringLiteral("extra"))};
         Installer installer(m_profile);
         QVERIFY(installer.open().isEmpty());
+    }
+
+    // Two dependents from two indexes need one library source: the plan
+    // refuses, whatever the order of their IDs.
+    void holdsASourceToOneIndexInAPlan()
+    {
+        const QList<std::pair<QString, QString>> orders{{QStringLiteral("aaa"), QStringLiteral("zzz")},
+                                                        {QStringLiteral("zzz"), QStringLiteral("aaa")}};
+        for (const auto& [fromMain, fromExtra] : orders) {
+            init();
+            twoIndexes();
+            // main lists lib 1.0.0, and extra lists the same source at 1.0.0
+            // and 1.0.1.
+            release(QStringLiteral("lib"), QStringLiteral("1.0.0"),
+                    manifest(QStringLiteral("lib"), QStringLiteral("1.0.0"), R"("kind": "library")"), true,
+                    QStringLiteral("library"), {QStringLiteral("index"), QStringLiteral("extra")});
+            release(QStringLiteral("lib"), QStringLiteral("1.0.1"),
+                    manifest(QStringLiteral("lib"), QStringLiteral("1.0.1"), R"("kind": "library")"), true,
+                    QStringLiteral("library"), {QStringLiteral("extra")});
+            release(fromMain, QStringLiteral("1.0.0"),
+                    manifest(fromMain, QStringLiteral("1.0.0"), R"("dependencies": {"lib": "^1"})"), true);
+            release(fromExtra, QStringLiteral("1.0.0"),
+                    manifest(fromExtra, QStringLiteral("1.0.0"), R"("dependencies": {"lib": "^1"})"), true,
+                    QStringLiteral("package"), {QStringLiteral("extra")});
+            Installer installer(m_profile);
+            QVERIFY(installer.open().isEmpty());
+            install(installer, QStringLiteral("main/") + fromMain);
+            if (QTest::currentTestFailed())
+                return;
+            QCOMPARE(lock().packages.value(QStringLiteral("lib")).index, QStringLiteral("main"));
+            Plan plan;
+            const QString why = installer.planAdd(QStringLiteral("extra/") + fromExtra, {}, false, plan);
+            QVERIFY2(why.contains(QLatin1String("One plan takes a source from one index only")), qPrintable(why));
+            for (const QString& name : {fromMain, fromExtra, QStringLiteral("main"), QStringLiteral("extra")})
+                QVERIFY2(why.contains(name), qPrintable(why));
+            cleanup();
+        }
+    }
+
+    // A library that a package of main requires cannot move to another
+    // index under it.
+    void refusesAnotherIndexForADependency()
+    {
+        twoIndexes();
+        release(QStringLiteral("lib"), QStringLiteral("1.0.0"),
+                manifest(QStringLiteral("lib"), QStringLiteral("1.0.0"), R"("kind": "library")"), true,
+                QStringLiteral("library"), {QStringLiteral("index"), QStringLiteral("extra")});
+        release(QStringLiteral("lib"), QStringLiteral("1.0.1"),
+                manifest(QStringLiteral("lib"), QStringLiteral("1.0.1"), R"("kind": "library")"), true,
+                QStringLiteral("library"), {QStringLiteral("extra")});
+        release(QStringLiteral("tool"), QStringLiteral("1.0.0"),
+                manifest(QStringLiteral("tool"), QStringLiteral("1.0.0"), R"("dependencies": {"lib": "^1"})"), true);
+        Installer installer(m_profile);
+        QVERIFY(installer.open().isEmpty());
+        install(installer, QStringLiteral("main/tool"));
+        if (QTest::currentTestFailed())
+            return;
+        Plan plan;
+        const QString why = installer.planAdd(QStringLiteral("extra/lib"), {}, true, plan);
+        QCOMPARE(why,
+                 QStringLiteral("the user needs lib from the package index extra, and tool needs it from the "
+                                "package index main. One plan takes a source from one index only"));
+    }
+
+    // When several indexes list a short dependency of a package from no
+    // index, the plan keeps the index of the lock file.
+    void settlesTwoIndexesFromTheLockOnly()
+    {
+        twoIndexes();
+        release(QStringLiteral("fmt"), QStringLiteral("0.3.0"),
+                manifest(QStringLiteral("fmt"), QStringLiteral("0.3.0"), R"("kind": "library")"), true,
+                QStringLiteral("library"), {QStringLiteral("index"), QStringLiteral("extra")});
+        release(QStringLiteral("plain"), QStringLiteral("1.0.0"),
+                manifest(QStringLiteral("plain"), QStringLiteral("1.0.0"), R"("dependencies": {"fmt": "^0.3"})"),
+                false);
+        Installer installer(m_profile);
+        QVERIFY(installer.open().isEmpty());
+        // Only main lists fmt when plain installs.
+        m_others[QStringLiteral("extra")].remove(QStringLiteral("fmt"));
+        writeIndex(QStringLiteral("extra"));
+        install(installer, spec(QStringLiteral("plain")));
+        if (QTest::currentTestFailed())
+            return;
+        release(QStringLiteral("fmt"), QStringLiteral("0.3.1"),
+                manifest(QStringLiteral("fmt"), QStringLiteral("0.3.1"), R"("kind": "library")"), true,
+                QStringLiteral("library"), {QStringLiteral("extra")});
+        Plan plan;
+        QString why = installer.planUpdate({}, plan);
+        QVERIFY2(why.isEmpty(), qPrintable(why));
+        QCOMPARE(plan.next.packages.value(QStringLiteral("fmt")).index, QStringLiteral("main"));
+        QCOMPARE(plan.next.packages.value(QStringLiteral("fmt")).version, (Version{0, 3, 0}));
+        // A hold of this plan does not settle it: the user's extra/fmt and
+        // the lock file's main are two indexes for one source.
+        why = installer.planAdd(QStringLiteral("extra/fmt"), {}, true, plan);
+        QVERIFY2(why.contains(QLatin1String("One plan takes a source from one index only")), qPrintable(why));
+    }
+
+    // Each index needs its own copy file, and a copy of another URL does
+    // not stand in for the index.
+    void keepsTheCopyOfOneUrl()
+    {
+        twoIndexes();
+        IndexSource twin = m_profile.indexes.at(1);
+        twin.cache = path(QStringLiteral("cache/../cache/main.json"));
+        m_profile.indexes[1] = twin;
+        {
+            Installer installer(m_profile);
+            QCOMPARE(installer.open(),
+                     QStringLiteral("the package indexes main and extra have one copy file, %1. Each index needs "
+                                    "its own")
+                         .arg(path(QStringLiteral("cache/main.json"))));
+        }
+        release(QStringLiteral("fmt"), QStringLiteral("0.3.0"),
+                manifest(QStringLiteral("fmt"), QStringLiteral("0.3.0"), R"("kind": "library")"), true,
+                QStringLiteral("library"));
+        IndexSource main = m_profile.indexes.at(0);
+        PackageIndex index;
+        bool offline = true;
+        QVERIFY(PackageIndex::load(m_profile, main, index, offline).isEmpty());
+        QVERIFY(QFileInfo::exists(main.cache));
+        // The same copy file, for a URL that cannot be reached.
+        main.url = QUrl::fromLocalFile(path(QStringLiteral("moved/index.json"))).toString();
+        const QString why = PackageIndex::load(m_profile, main, index, offline);
+        QVERIFY2(why.startsWith(QLatin1String("cannot read the package index main")), qPrintable(why));
+        QVERIFY(!offline);
+        QVERIFY(index.packages.isEmpty());
+    }
+
+    // An update of every package keeps the packages whose index left the
+    // profile, and moves the others.
+    void updatesPastAnIndexThatLeftTheProfile()
+    {
+        twoIndexes();
+        releaseToolAndFmt();
+        release(QStringLiteral("other"), QStringLiteral("1.0.0"),
+                manifest(QStringLiteral("other"), QStringLiteral("1.0.0")), true, QStringLiteral("package"),
+                {QStringLiteral("extra")});
+        {
+            Installer installer(m_profile);
+            QVERIFY(installer.open().isEmpty());
+            install(installer, QStringLiteral("tool"));
+            install(installer, QStringLiteral("other"));
+            if (QTest::currentTestFailed())
+                return;
+        }
+        release(QStringLiteral("other"), QStringLiteral("1.1.0"),
+                manifest(QStringLiteral("other"), QStringLiteral("1.1.0")), true, QStringLiteral("package"),
+                {QStringLiteral("extra")});
+        m_profile.indexes.removeFirst();
+        Installer installer(m_profile);
+        QVERIFY(installer.open().isEmpty());
+        Plan plan;
+        const QString why = installer.planUpdate({}, plan);
+        QVERIFY2(why.isEmpty(), qPrintable(why));
+        QCOMPARE(plan.next.packages.value(QStringLiteral("other")).version, (Version{1, 1, 0}));
+        QCOMPARE(plan.next.packages.value(QStringLiteral("tool")), lock().packages.value(QStringLiteral("tool")));
+        QCOMPARE(plan.next.packages.value(QStringLiteral("fmt")), lock().packages.value(QStringLiteral("fmt")));
+    }
+
+    // A bare ID needs every index: one that cannot be read fails it closed.
+    void needsEveryIndexForABareId()
+    {
+        m_profile.indexes << indexAt(QStringLiteral("broken"), QStringLiteral("broken"));
+        put(path(QStringLiteral("broken/index.json")), "{ broken");
+        release(QStringLiteral("tool"), QStringLiteral("1.0.0"),
+                manifest(QStringLiteral("tool"), QStringLiteral("1.0.0")), true);
+        Installer installer(m_profile);
+        QVERIFY(installer.open().isEmpty());
+        Plan plan;
+        const QString why = installer.planAdd(QStringLiteral("tool"), {}, false, plan);
+        QVERIFY2(why.startsWith(QLatin1String("cannot read the package index broken")), qPrintable(why));
+    }
+
+    // No index is set up, and the lock file has a package of an index that
+    // does not change: the plan needs no index.
+    void keepsAnUnchangedPackageWithNoIndex()
+    {
+        release(QStringLiteral("tool"), QStringLiteral("1.0.0"),
+                manifest(QStringLiteral("tool"), QStringLiteral("1.0.0")), true);
+        release(QStringLiteral("other"), QStringLiteral("1.0.0"),
+                manifest(QStringLiteral("other"), QStringLiteral("1.0.0")), false);
+        {
+            Installer installer(m_profile);
+            QVERIFY(installer.open().isEmpty());
+            install(installer, QStringLiteral("tool"));
+            if (QTest::currentTestFailed())
+                return;
+        }
+        m_profile.indexes.clear();
+        Installer installer(m_profile);
+        QVERIFY(installer.open().isEmpty());
+        Plan plan;
+        QString why = installer.planAdd(spec(QStringLiteral("other")), {}, false, plan);
+        QVERIFY2(why.isEmpty(), qPrintable(why));
+        QCOMPARE(plan.next.packages.value(QStringLiteral("tool")).index, QStringLiteral("main"));
+        why = installer.planUpdate({}, plan);
+        QVERIFY2(why.isEmpty(), qPrintable(why));
+        QVERIFY(plan.changes.isEmpty());
     }
 };
 

@@ -36,7 +36,9 @@ struct IndexSource
     /// can name local sources.
     QString url;
     /// The file where the installer keeps the last good read of this index,
-    /// for offline use. Empty: no copy.
+    /// for offline use. Empty: no copy. Each index needs its own file, and
+    /// Installer::open() refuses two indexes with one file. The copy records
+    /// its URL: after a change of the URL, the old copy is not used.
     QString cache;
 };
 

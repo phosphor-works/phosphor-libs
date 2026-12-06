@@ -39,10 +39,10 @@ public:
     virtual QString manifest(const Source& source, Candidate& candidate, Manifest& out) = 0;
     /// The source of @p id for a requirement that names none (the short form
     /// `"id": "^0.3"`), from a package index. @p dependent is the chosen
-    /// source of the package that requires it, or nullptr for the user's
-    /// own requirement. The message of a refusal names the dependent. The
-    /// default has no index.
-    virtual QString indexSource(const QString& id, const Source* dependent, QString& spec);
+    /// source of the package that requires it, and @p dependentId its ID,
+    /// or nullptr and empty for the user's own requirement. The message of
+    /// a refusal names the dependent. The default has no index.
+    virtual QString indexSource(const QString& id, const Source* dependent, const QString& dependentId, QString& spec);
 };
 
 /// What a package needs: an ID from a source, in a range of versions.

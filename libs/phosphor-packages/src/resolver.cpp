@@ -36,12 +36,12 @@ struct Want
 
 Catalog::~Catalog() = default;
 
-QString Catalog::indexSource(const QString& id, const Source* dependent, QString& spec)
+QString Catalog::indexSource(const QString& id, const Source* dependent, const QString& dependentId, QString& spec)
 {
     spec.clear();
     if (dependent)
         return QStringLiteral("%1 requires %2 with no source, and no package index is set up to find one")
-            .arg(dependent->spec, id);
+            .arg(dependentId, id);
     return QStringLiteral("%1 names no source, and no package index is set up to find one").arg(id);
 }
 
@@ -63,7 +63,8 @@ QString resolve(const QList<Requirement>& roots, Catalog& catalog, const QMap<QS
             if (spec.isEmpty()) {
                 // The catalog's message names the dependent.
                 const auto by = r.requiredBy.isEmpty() ? chosen.cend() : chosen.constFind(r.requiredBy);
-                if (const QString why = catalog.indexSource(r.id, by == chosen.cend() ? nullptr : &by->source, spec);
+                if (const QString why =
+                        catalog.indexSource(r.id, by == chosen.cend() ? nullptr : &by->source, r.requiredBy, spec);
                     !why.isEmpty())
                     return why;
             }

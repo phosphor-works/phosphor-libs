@@ -62,7 +62,8 @@ struct PHOSPHORPACKAGES_EXPORT PackageIndex
     /// Reads the index @p index of @p profile from its URL. When the URL
     /// cannot be reached (no connection, no host, a time-out, or no file),
     /// it reads the copy of the last good read (IndexSource::cache), and
-    /// sets @p offline. An index that was read but is not valid is an error,
+    /// sets @p offline. The copy holds the URL that it came from, and a copy
+    /// from another URL counts as no copy. An index that was read but is not valid is an error,
     /// and the copy stays as it is. A good read replaces the copy. A copy
     /// that cannot be written gives a warning, not an error. An index from a
     /// file URL can name local sources.
