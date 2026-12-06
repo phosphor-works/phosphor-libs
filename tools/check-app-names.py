@@ -8,11 +8,12 @@
 
 A library serves every app through parameters and registrations that the app
 supplies. It does not name the apps, their programs, their files or their
-symbols: not in code, tests, CMake, documents or comments. The check reads
-each text file that git tracks or does not ignore, and its path. The one
-exception is the release history of CHANGELOG.md: the sections of released
-versions, from the first "## [x.y.z]" heading on, keep their words. The
-"Unreleased" section is checked.
+symbols: not in code, tests, CMake, documents or comments. A name with the
+prefix of an app (PZ_FINALIZE_COLOR, pz_rand, pzCoverRects) names the app
+too. The check reads each text file that git tracks or does not ignore, and
+its path. The one exception is the release history of CHANGELOG.md: the
+sections of released versions, from the first "## [x.y.z]" heading on, keep
+their words. The "Unreleased" section is checked.
 
 workspace/tools/sync writes this file from workspace/sync/check-app-names.py
 into each library repository. Change it there.
@@ -31,13 +32,19 @@ from pathlib import Path
 # "kZoneSelectorKeys" do not match.
 NAMES = re.compile(r'plasma[-_ ]?zone|(?<![a-z])facet|afterglow|(?<![a-z])aglow|lambent|(?<![a-z])kzones(?![a-z])', re.IGNORECASE)
 
+# Case-sensitive: the abbreviation of an app as the prefix of a name, at the
+# start of a word or after an underscore (PZ_FINALIZE_COLOR, pz_rand,
+# pzFinalizeColor, test_pzState). "pz" inside a word ("topz", "Gpz") does not
+# match, and "PZ" alone or "pzip" do not either.
+PREFIXES = re.compile(r'(?<![A-Za-z0-9])(?:PZ_|pz_|pz[A-Z]|Pz[A-Z])')
+
 SELF = 'tools/check-app-names.py'
 RELEASE_HEADING = re.compile(r'^## \[\d')
 
 
 def line_hits(text):
     """The matches of the patterns in one line of text."""
-    return [m.group(0) for m in NAMES.finditer(text)]
+    return [m.group(0) for m in NAMES.finditer(text)] + [m.group(0) for m in PREFIXES.finditer(text)]
 
 
 def checked_lines(path, text):
@@ -94,6 +101,13 @@ def selftest():
         ('a.h', 'checkZoneSelectorTrigger()', 0),
         ('a.h', 'checkZoneSelectorTrigger(kZoneSelectorKeys)', 0),
         ('a.md', 'an app passes its own subdir', 0),
+        ('a.glsl', '#ifndef PZ_FINALIZE_COLOR', 1),
+        ('a.cpp', '"vec4 pzFinalizeColor(vec4 c)"', 1),
+        ('a.glsl', 'float pz_rand(vec2 p)', 1),
+        ('a.cpp', 'void testValueForField_pzStateFields()', 1),
+        ('a.cpp', 'PzCrossing crossing;', 1),
+        ('a.glsl', '#define PHOSPHOR_FINALIZE_COLOR(c) phosphorFinalizeColor(c)', 0),
+        ('a.cpp', 'float topz = gpzScale; // PZ alone, pzip', 0),
     ]
     failed = 0
     for path, text, want in cases:
