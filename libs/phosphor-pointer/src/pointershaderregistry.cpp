@@ -419,13 +419,8 @@ QList<PhosphorShaders::EntryCandidate> PointerShaderRegistry::pointerEntryCandid
 {
     // The write goes through PHOSPHOR_FINALIZE_COLOR, which pointer_uniforms.glsl
     // defaults to identity and the compositor's main pass overrides with the
-    // sRGB-to-output conversion (see the hook's note in that header). The
-    // guarded alias before main() maps it to the old name, which packs of an
-    // earlier contract still declare.
+    // sRGB-to-output conversion (see the hook's note in that header).
     static const QString pointerMain = QStringLiteral(
-        "#ifndef PHOSPHOR_FINALIZE_COLOR\n"
-        "#define PHOSPHOR_FINALIZE_COLOR(c) PZ_FINALIZE_COLOR(c)\n"
-        "#endif\n"
         "void main() {\n"
         "    fragColor = PHOSPHOR_FINALIZE_COLOR(pPointer(vTexCoord));\n"
         "}\n");

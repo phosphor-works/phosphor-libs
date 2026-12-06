@@ -33,12 +33,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Changed
 
-- phosphor-shaders, phosphor-animation, phosphor-pointer, phosphor-surface: the shader contract uses generic names.
-  The generated `main()` writes through `PHOSPHOR_FINALIZE_COLOR`, which replaces `PZ_FINALIZE_COLOR`.
-  `kwinTopDownTexcoordsDefine()` defines `PHOSPHOR_OFFSCREEN_TEXCOORDS_TOP_DOWN`, which replaces
-  `PZ_KWIN_OFFSCREEN_TEXCOORDS_TOP_DOWN`. `lineDirective()` names its macros `PHOSPHOR_LINE_<string>_<line>`. Until the
-  packs move to the new names, the generated `main()` maps the new hook to the old one, and the define block also
-  defines the old name.
+- phosphor-shaders, phosphor-animation, phosphor-pointer, phosphor-surface: the shader contract uses generic names,
+  with no prefix of an app. The generated `main()` writes through `PHOSPHOR_FINALIZE_COLOR`.
+  `kwinTopDownTexcoordsDefine()` defines `PHOSPHOR_OFFSCREEN_TEXCOORDS_TOP_DOWN`, and the compositor vertex stages test
+  it. `lineDirective()` names its macros `PHOSPHOR_LINE_<string>_<line>`. The old names are gone, so the packs must be
+  at a commit that uses the new names.
 - phosphor-rules (0.2.0): the library ships no action vocabulary. `ActionRegistry::instance()` starts empty, and the
   library or app that owns an action registers its descriptor at the composition root of each process. The action
   vocabulary moved to `phosphor-engine-rules` in phosphor-engine-libs, with the same wire strings.
