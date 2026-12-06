@@ -31,10 +31,11 @@ endfunction()
 phosphor_packages_add_test(phosphor_packages_test_version test_version.cpp)
 phosphor_packages_add_test(phosphor_packages_test_manifest test_manifest.cpp)
 phosphor_packages_add_test(phosphor_packages_test_store test_store.cpp)
-# The fetch tests make Git repositories and fetch from them.
+# The fetch and install tests make Git repositories and fetch from them.
 find_program(PHOSPHOR_PACKAGES_GIT git)
 if(PHOSPHOR_PACKAGES_GIT)
     phosphor_packages_add_test(phosphor_packages_test_fetch test_fetch.cpp TestRepos.h)
+    phosphor_packages_add_test(phosphor_packages_test_installer test_installer.cpp TestRepos.h)
 else()
-    message(WARNING "phosphor-packages: no git program, so the fetch tests are not built")
+    message(WARNING "phosphor-packages: no git program, so the fetch and install tests are not built")
 endif()

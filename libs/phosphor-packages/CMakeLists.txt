@@ -3,8 +3,8 @@
 #
 # PhosphorPackages: the package installer of an app. Manifests, version
 # ranges, the SHA-256 tree hash, the lock file and the store of installed
-# packages, and the fetchers of Git sources (the git program) and archives
-# (libarchive). The app passes its name, its
+# packages, the fetchers of Git sources (the git program) and archives
+# (libarchive), the resolver and the installer. The app passes its name, its
 # script API version, its permission names and its directories
 # (AppProfile): the library names no app.
 
@@ -39,8 +39,10 @@ endif()
 set(phosphorpackages_public_HDRS
     include/PhosphorPackages/AppProfile.h
     include/PhosphorPackages/Fetch.h
+    include/PhosphorPackages/Installer.h
     include/PhosphorPackages/LockFile.h
     include/PhosphorPackages/Manifest.h
+    include/PhosphorPackages/Resolver.h
     include/PhosphorPackages/Source.h
     include/PhosphorPackages/Store.h
     include/PhosphorPackages/TreeHash.h
@@ -51,8 +53,10 @@ set(phosphorpackages_SRCS
     src/appprofile.cpp
     src/archivefetcher.cpp
     src/gitfetcher.cpp
+    src/installer.cpp
     src/lockfile.cpp
     src/manifest.cpp
+    src/resolver.cpp
     src/source.cpp
     src/staging.cpp
     src/store.cpp

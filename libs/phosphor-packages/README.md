@@ -18,6 +18,8 @@ The library owns what every app needs to install a package and to trust it again
 | The lock file | `packages.lock.json`: each installed package with its version, its source, its commit or archive hash and its tree hash, and the packages before the last change. |
 | The store | One read-only directory for each version of each package, and a link in the package directory of the app to the version in use. |
 | Sources and fetch | `gh:OWNER/REPOSITORY`, `git+https://` and `git+file://` Git sources, whose versions are tags `vX.Y.Z`, and `https://` and `file://` tar and zip archives. Git runs as a program with no work tree, no user configuration, no credentials and only the `https` and `file` transports. libarchive unpacks archives with its built-in filters. Each file goes through the checks of a package before it is written. |
+| Resolution | One version and one source for each ID, in every range that asks for it. An installed version stays while it is in every range. A dependency is a library, and a package from the network cannot name a local file as a source. |
+| The installer | Add, update, remove, roll back, sync from the lock file with no network when the store holds every version, and verify. Each operation is a plan that the app shows to the user before it applies it. One installer at a time locks the store. |
 
 The app owns its profile (AppProfile): its name, the API version of its scripts, its permission names, the file
 suffixes of its code, and its directories. The library names no app. The app also owns the questions to the user about
@@ -35,6 +37,8 @@ permissions, and the load of a package.
 | `Store` | `Store.h` | The store directories, their checks, and the links |
 | `Source` | `Source.h` | A source spec and the URL that it fetches |
 | `Staging`, `GitFetcher`, `ArchiveFetcher`, `RemoteVersion` | `Fetch.h` | The checks of fetched files, and the fetchers of Git sources and archives |
+| `resolve()`, `Catalog`, `Requirement`, `Candidate`, `Resolved` | `Resolver.h` | The choice of one version for each ID |
+| `Installer`, `Plan`, `Change` | `Installer.h` | The operations on the lock file, the store and the links |
 
 ## Use
 
@@ -50,6 +54,16 @@ profile.codeSuffixes = {QStringLiteral(".luau"), QStringLiteral(".glsl")};
 profile.storeDir = dataDir + QStringLiteral("/package-store");
 profile.linkDir = dataDir + QStringLiteral("/packages");
 profile.lockFile = configDir + QStringLiteral("/packages.lock.json");
+
+// A command of the app: plan, show the plan and ask, then apply.
+PhosphorPackages::Installer installer(profile);
+PhosphorPackages::Plan plan;
+QString problem = installer.open();
+if (problem.isEmpty())
+    problem = installer.planAdd(QStringLiteral("gh:alice/fmt"), QStringLiteral("^0.3"), false, plan);
+// ... show plan.changes and the permissions of each change.manifest, and ask ...
+if (problem.isEmpty())
+    problem = installer.apply(plan);
 
 // At each load of an installed package: its files must still hash to the pin.
 PhosphorPackages::Lock lock;
@@ -89,6 +103,7 @@ through its own API, and only in the package directory.
 | All the files of one package | 32 MiB | The package does not install. |
 | One archive, compressed | 32 MiB | The download stops, and the package does not install. |
 | Entries of one archive or Git tree, also those that it leaves out | 8,192 | The package does not install. |
+| Packages of one resolution, the libraries included | 64 | The resolution stops. |
 | One run of `git`, or one download | 300 seconds | The run or the download stops. |
 
 ## Dependencies
