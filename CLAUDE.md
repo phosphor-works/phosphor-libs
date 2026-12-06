@@ -132,6 +132,7 @@ build on it. The placement engines are not here. They are in phosphor-engine-lib
 | `phosphor-mcp` | Model Context Protocol server over stdio |
 | `phosphor-mcp-ipc` | MCP server for the phosphor-ipc calls that a manifest lists, and its program |
 | `phosphor-overlay` | Per-screen layer-shell host and slot mechanism for overlays |
+| `phosphor-packages` | Package installer of an app (manifests, version ranges, tree hash, lock file, store) |
 | `phosphor-paths` | Where every Phosphor app's files live (the `phosphor-works` folder, app dirs) |
 | `phosphor-pointer` | Pointer-shader packs (contract, effect, registry, `PointerHistory`) |
 | `phosphor-protocol` | D-Bus wire types and service constants |

@@ -1,0 +1,87 @@
+<!-- SPDX-FileCopyrightText: 2026 Phosphor Works Team -->
+<!-- SPDX-License-Identifier: LGPL-2.1-or-later -->
+
+# phosphor-packages
+
+phosphor-packages installs the script packages of an app. It is for apps that load packages of Luau, GLSL and data
+files, and that let the user install them from a Git repository or an archive.
+
+## Responsibility
+
+The library owns what every app needs to install a package and to trust it again at each load:
+
+| Part | What it does |
+| --- | --- |
+| Manifests | Reads the fields of `package.json` that the installer needs: the ID, the version, the kind (`package` or `library`), the API version, the permissions and the dependencies. The app reads the other fields itself. |
+| Versions | `MAJOR.MINOR.PATCH` versions and the ranges that a dependency gives (`^0.3`, `~1.2.3`, `>=1.0.0 <2.0.0`). |
+| The tree hash | One SHA-256 hash of the files of a package. The lock file pins it, and the app checks it again at each load. |
+| The lock file | `packages.lock.json`: each installed package with its version, its source, its commit or archive hash and its tree hash, and the packages before the last change. |
+| The store | One read-only directory for each version of each package, and a link in the package directory of the app to the version in use. |
+
+The app owns its profile (AppProfile): its name, the API version of its scripts, its permission names, the file
+suffixes of its code, and its directories. The library names no app. The app also owns the questions to the user about
+permissions, and the load of a package.
+
+## Key types
+
+| Type | Header | Purpose |
+| --- | --- | --- |
+| `AppProfile`, `Limits` | `AppProfile.h` | What the app passes in, and the limits of a package. `checkFile()` decides if a package can hold a file. |
+| `Version`, `VersionRange` | `Version.h` | A version and a range of versions |
+| `Manifest`, `Dependency` | `Manifest.h` | The fields of `package.json` that the installer reads |
+| `Tree`, `TreeFile` | `TreeHash.h` | The tree hash of a directory, with the SHA-256 of each file |
+| `Lock`, `LockEntry` | `LockFile.h` | `packages.lock.json` |
+| `Store` | `Store.h` | The store directories, their checks, and the links |
+
+## Use
+
+```cpp
+#include <PhosphorPackages/Store.h>
+#include <PhosphorPackages/TreeHash.h>
+
+PhosphorPackages::AppProfile profile;
+profile.appName = QStringLiteral("example");
+profile.apiVersion = 1;
+profile.permissionNames = {QStringLiteral("files.read")};
+profile.codeSuffixes = {QStringLiteral(".luau"), QStringLiteral(".glsl")};
+profile.storeDir = dataDir + QStringLiteral("/package-store");
+profile.linkDir = dataDir + QStringLiteral("/packages");
+profile.lockFile = configDir + QStringLiteral("/packages.lock.json");
+
+// At each load of an installed package: its files must still hash to the pin.
+PhosphorPackages::Lock lock;
+PhosphorPackages::Lock::read(profile.lockFile, lock);
+const PhosphorPackages::Store store(profile);
+const QString problem = store.verify(lock.packages.value(QStringLiteral("tool")));
+```
+
+## The tree hash
+
+The hash is `sha256-` and the hex SHA-256 of one line for each regular file, in the byte order of the UTF-8 paths. A
+line is the hex SHA-256 of the file, a space, its size in decimal, a space, its path relative to the package, and a
+line feed. File modes and times are not in the hash. A symbolic link or a special file in the tree fails the hash.
+
+## What a package can hold
+
+Code in a package is only the kinds that the app names in `AppProfile::codeSuffixes`. `AppProfile::checkFile()`
+refuses these files:
+
+- A file that is executable.
+- A native binary (ELF, Mach-O, PE) or a WASM module, by its first bytes.
+- A script that starts with `#!`.
+- A code file of another kind, such as `.so`, `.wasm`, `.py` or `.sh`.
+
+A data file of any other type is allowed: images, fonts, sounds, JSON. The app lets a package read such files only
+through its own API, and only in the package directory.
+
+## Limits
+
+| Limit | Default | At the limit |
+| --- | --- | --- |
+| Files of one package | 1,024 | The package does not install. |
+| One file | 4 MiB | The package does not install. |
+| All the files of one package | 32 MiB | The package does not install. |
+
+## Dependencies
+
+- Qt6::Core
