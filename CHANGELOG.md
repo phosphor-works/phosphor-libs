@@ -38,6 +38,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - The JSON schemas in `data/schemas/` have the id `urn:phosphor-works:schema:<name>` and a title with no app name.
 - No library, test, document or comment names an app of the suite. `tools/check-app-names.py`, which the CI runs,
   fails on an app name. The release history of this file is the only exception.
+- **Breaking:** phosphor-surface: the decoration surface paths are a table that each host fills at startup.
+  `<PhosphorSurface/DecorationSurfaceRegistry.h>` replaces `DecorationSupportedPaths.h`. A host calls
+  `registerDecorationSurfaces()` with a `DecorationSurface` row for each surface that it draws or stores, before it
+  parses or resolves a `DecorationProfileTree`. A row can isolate its subtree from the baseline
+  (`baselineIsolated`), and a process that stores the tree for another process can keep every path below a family
+  (`openSubtree`). The library holds only the `shell` root and `pointer`. The accessors of the window, OSD, popup
+  and shell leaves and `decorationLeafSurfacePaths()` are removed. The hosts that draw those surfaces hold them.
 
 ### Removed
 

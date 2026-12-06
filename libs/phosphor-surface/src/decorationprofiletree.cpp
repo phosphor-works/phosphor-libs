@@ -3,7 +3,7 @@
 
 #include <PhosphorSurface/DecorationProfileTree.h>
 
-#include <PhosphorSurface/DecorationSupportedPaths.h>
+#include <PhosphorSurface/DecorationSurfaceRegistry.h>
 
 #include <QJsonArray>
 #include <QJsonValue>
