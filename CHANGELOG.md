@@ -12,6 +12,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- phosphor-packages: a new library that installs the script packages of an app. It reads the installer fields of
+  `package.json`, version ranges, the SHA-256 tree hash of a package, the lock file `packages.lock.json`, and the
+  store of installed packages with a link to the version in use. The app passes its name, its API version, its
+  permission names, the suffixes of its code files and its directories. A package holds no executable file, native
+  binary or WASM module.
 - phosphor-control: an app can build a control module into itself. `phosphor_add_control_module_metadata(RESOURCE
   <path>)` puts the generated metadata, with its translations, into the target as a Qt resource, for
   `ModuleMetadata::parse()`.

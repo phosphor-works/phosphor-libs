@@ -39,6 +39,7 @@ Each library is in `libs/<name>/`, with its own `CMakeLists.txt`, headers, sourc
 | [`phosphor-ipc`](libs/phosphor-ipc/README.md) | Infrastructure | Is a typed JSON channel over a Unix socket for Phosphor applications. |
 | [`phosphor-mcp`](libs/phosphor-mcp/README.md) | Infrastructure | Is a Model Context Protocol server over stdio. |
 | [`phosphor-mcp-ipc`](libs/phosphor-mcp-ipc/README.md) | Infrastructure | Offers the calls of an application's phosphor-ipc socket that a manifest lists as MCP tools. |
+| [`phosphor-packages`](libs/phosphor-packages/README.md) | Infrastructure | Installs the script packages of an app, and checks them again at each load. |
 | [`phosphor-channel`](libs/phosphor-channel/README.md) | Infrastructure | Sends ordered frames of opaque bytes from one process to another, with backpressure. |
 | [`phosphor-dbus`](libs/phosphor-dbus/README.md) | Infrastructure | Gives generic D-Bus client utilities for Qt applications. |
 | [`phosphor-protocol`](libs/phosphor-protocol/README.md) | Infrastructure | Is the Phosphor D-Bus contract. |
