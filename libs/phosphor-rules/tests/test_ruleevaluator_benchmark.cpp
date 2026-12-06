@@ -12,6 +12,7 @@
 
 using namespace PhosphorRules;
 using namespace PhosphorRules::TestHelpers;
+using namespace PhosphorRules::TestVocabulary;
 
 namespace {
 
@@ -47,6 +48,10 @@ class TestRuleEvaluatorBenchmark : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void initTestCase()
+    {
+        TestVocabulary::registerTestVocabulary();
+    }
 
     void benchmarkResolveUncached_smallSet()
     {

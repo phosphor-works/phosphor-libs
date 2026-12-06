@@ -36,33 +36,24 @@ struct PHOSPHORRULES_EXPORT ValidationIssue
     /// Wire-stable code so callers can localise the message themselves without
     /// string-matching the diagnostic. New codes append; never renumber.
     enum class Code : int {
-        /// A context-domain action (e.g. SetEngineMode / SetSnappingLayout /
-        /// SetTilingAlgorithm / DisableEngine) paired with a match that
-        /// references window-property fields. The match fails during context
-        /// resolution (window fields are absent on the windowless query), so
-        /// the action's slot is never filled.
+        /// A context-domain action paired with a match that references
+        /// window-property fields. The match fails during context resolution
+        /// (window fields are absent on the windowless query), so the
+        /// action's slot is never filled.
         ContextActionWithWindowMatch = 0,
-        /// The blanket `Exclude` on the same rule as one or more other
-        /// slot-filling actions (border / opacity / animation override, but
-        /// also gap / overlay / engine actions). `Exclude` is in every
-        /// full-store evaluator's terminal scope, so it stops the resolve walk
-        /// the moment it matches: the co-located action's slot may be dropped
-        /// and lower-priority rules are suppressed for the window. Split the
-        /// exclusion onto its own rule. The SCOPED exclusions
-        /// (ExcludePlacement / ExcludeDecorations / ExcludeAnimations) are not
-        /// flagged — an evaluator outside their slice skips them entirely
-        /// (RuleEvaluator::setTerminalActionScope), so mixing one with an
-        /// action of another domain is authorable. (Name kept for wire
-        /// stability; the check is not limited to Tag::Effect actions.)
+        /// A terminal action on the same rule as another action that a
+        /// registered EvaluatorScope honoring that terminal action also
+        /// resolves. The terminal action stops that evaluator's walk the
+        /// moment it matches, so the co-located action may be dropped and
+        /// lower-priority rules are suppressed. Split the exclusion onto its
+        /// own rule. An action that no such scope resolves mixes freely with
+        /// the terminal action. (Name kept for wire stability.)
         TerminalActionWithEffectActions = 1,
         /// Two or more SAME-TYPE actions on one rule resolve to the same
         /// slot. Slot decoding is single-winner per (rule, type), so at most
         /// one of the duplicates takes effect (which one depends on the
         /// consumer's decode order) and the rest are dead weight. Distinct
-        /// types sharing a slot (the SetSnappingLayout / SetTilingAlgorithm
-        /// lossless pair) are NOT flagged. The flagged shape is what a buggy
-        /// rule rebuild accretes, so surfacing it keeps such growth from
-        /// surviving save/load silently.
+        /// types sharing a slot are NOT flagged.
         DuplicateSlotActions = 2,
         /// An action whose type is registered but whose params the descriptor
         /// rejects — most often a picker the author has not filled in yet
@@ -118,13 +109,13 @@ struct PHOSPHORRULES_EXPORT Rule
     /// rule like any other; the UI and store layers enforce the lifecycle.
     bool managed = false;
 
-    /// True if the rule has a non-null id, a valid match expression, and
-    /// every action validates against the registry.
+    /// True if the rule has a non-null id, a valid match expression, at least
+    /// one action, and every action of a registered type validates against
+    /// the registry. An action of an unregistered type is opaque: it does not
+    /// make the rule invalid (see fromJson).
     bool isValid() const;
 
-    /// True if any of this rule's actions is terminal (one of the Exclude
-    /// family — Exclude / ExcludePlacement / ExcludeAnimations /
-    /// ExcludeDecorations).
+    /// True if any of this rule's actions is terminal.
     bool hasTerminalAction() const;
 
     /**
@@ -142,8 +133,9 @@ struct PHOSPHORRULES_EXPORT Rule
      *    `MatchExpression::isContextOnly()`; an empty catch-all match is
      *    context-only and so is compatible.
      *  - @ref ValidationIssue::Code::TerminalActionWithEffectActions — a terminal
-     *    action (any of the Exclude family) co-located with any non-terminal
-     *    slot-filling action, which the terminal action's early-out may drop.
+     *    action co-located with an action that a registered EvaluatorScope
+     *    honoring it also resolves, which the terminal action's early-out
+     *    may drop.
      *  - @ref ValidationIssue::Code::DuplicateSlotActions — two same-type
      *    actions on the same rule resolving to the same slot; slot decoding
      *    is single-winner per type, so all but one duplicate are dead weight.
@@ -160,9 +152,13 @@ struct PHOSPHORRULES_EXPORT Rule
 
     QJsonObject toJson() const;
 
-    /// Strict loader — drops the rule (returns nullopt) on a missing/invalid
-    /// id, a malformed match expression, or if every action fails to load.
-    /// Individual malformed actions are dropped with a logged diagnostic.
+    /// Loader — drops the rule (returns nullopt) on a missing/invalid id, a
+    /// malformed match expression, or if every action fails to load.
+    /// An action of a registered type whose params the descriptor rejects is
+    /// dropped with a logged diagnostic. An action of an UNREGISTERED type is
+    /// kept as it is, with a warning: a process that registers only part of
+    /// the vocabulary then writes the rest back unchanged, instead of
+    /// deleting it. No evaluator resolves such an action.
     static std::optional<Rule> fromJson(const QJsonObject& obj);
 };
 

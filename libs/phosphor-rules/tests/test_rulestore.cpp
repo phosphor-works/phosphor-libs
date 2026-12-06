@@ -25,7 +25,8 @@
 
 #include <unistd.h>
 
-#include <PhosphorRules/ContextRuleBridge.h>
+#include "RuleTestHelpers.h"
+
 #include <PhosphorRules/Rule.h>
 #include <PhosphorRules/RuleSet.h>
 #include <PhosphorRules/RuleStore.h>
@@ -44,13 +45,9 @@ private:
 
     static Rule makeRule(const QString& screenId)
     {
-        // screenId is passed as BOTH the rule name (1st arg) and the screen-id
-        // dimension (2nd arg) so each fixture rule is self-describing: a distinct
-        // screenId yields a distinct context tuple AND a distinct deterministic
-        // id. The id derives from the context tuple, not the name.
-        return ContextRuleBridge::makeAssignmentRule(screenId, screenId, 0, QString(), QStringLiteral("snapping"),
-                                                     QStringLiteral("{11111111-2222-3333-4444-555555555555}"),
-                                                     QString(), ContextRuleBridge::kContextBandBase, QString());
+        // A distinct screenId yields a distinct context tuple AND a distinct
+        // deterministic id.
+        return TestHelpers::screenRule(screenId);
     }
 
     static void writeRaw(const QTemporaryDir& dir, const QString& json)
@@ -79,6 +76,10 @@ private:
     }
 
 private Q_SLOTS:
+    void initTestCase()
+    {
+        TestVocabulary::registerTestVocabulary();
+    }
 
     // Each test owns a local QTemporaryDir — the store's own file plus any
     // QSaveFile scratch artifact a save-failure test leaks are all confined

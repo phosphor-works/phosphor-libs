@@ -19,7 +19,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
-#include <PhosphorRules/ContextRuleBridge.h>
+#include "RuleTestHelpers.h"
+
 #include <PhosphorRules/Rule.h>
 #include <PhosphorRules/RuleStore.h>
 #include <PhosphorRules/RuleStoreWatcher.h>
@@ -38,12 +39,14 @@ private:
 
     static Rule makeRule(const QString& screenId)
     {
-        return ContextRuleBridge::makeAssignmentRule(screenId, screenId, 0, QString(), QStringLiteral("snapping"),
-                                                     QStringLiteral("{11111111-2222-3333-4444-555555555555}"),
-                                                     QString(), ContextRuleBridge::kContextBandBase, QString());
+        return TestHelpers::screenRule(screenId);
     }
 
 private Q_SLOTS:
+    void initTestCase()
+    {
+        TestVocabulary::registerTestVocabulary();
+    }
 
     /// A separate process's write to rules.json triggers a reload of a
     /// watched store: rulesChanged fires and the new rule becomes visible

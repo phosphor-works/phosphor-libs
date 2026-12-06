@@ -10,6 +10,7 @@
 
 using namespace PhosphorRules;
 using namespace PhosphorRules::TestHelpers;
+using namespace PhosphorRules::TestVocabulary;
 
 class TestRuleSet : public QObject
 {
@@ -22,6 +23,10 @@ private:
     }
 
 private Q_SLOTS:
+    void initTestCase()
+    {
+        TestVocabulary::registerTestVocabulary();
+    }
 
     // ── Revision counter ──
 

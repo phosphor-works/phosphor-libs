@@ -63,10 +63,6 @@ endfunction()
 pwr_add_test(phosphorrules_test_matchtypes test_matchtypes.cpp)
 pwr_add_test(phosphorrules_test_windowquery test_windowquery.cpp)
 pwr_add_test(phosphorrules_test_matchexpression test_matchexpression.cpp)
-pwr_add_test(phosphorrules_test_ruleaction test_ruleaction.cpp)
-pwr_add_test(phosphorrules_test_ruleaction_contextbools test_ruleaction_contextbools.cpp)
-pwr_add_test(phosphorrules_test_ruleaction_tilingparams test_ruleaction_tilingparams.cpp)
-pwr_add_test(phosphorrules_test_ruleaction_placement test_ruleaction_placement.cpp)
 pwr_add_test(phosphorrules_test_actionregistry test_actionregistry.cpp)
 pwr_add_test(phosphorrules_test_rule test_rule.cpp)
 pwr_add_test(phosphorrules_test_ruleset test_ruleset.cpp)
@@ -76,15 +72,3 @@ pwr_add_test(phosphorrules_test_ruleevaluator test_ruleevaluator.cpp)
 pwr_add_test(phosphorrules_test_ruleevaluator_cascade test_ruleevaluator_cascade.cpp)
 pwr_add_test(phosphorrules_test_ruleevaluator_benchmark test_ruleevaluator_benchmark.cpp)
 
-# Phase 2 in-memory bridges.
-pwr_add_test(phosphorrules_test_contextrulebridge test_contextrulebridge.cpp)
-# Slicers for the `Exclude` / `ExcludeAnimations` rule subsets that the
-# snap-engine, the KWin effect's drag gate, and the effect's
-# `shouldAnimateWindow` gate bind to their evaluators. Covers the disabled-
-# rule skip in `rulesWithAction`, the action-type filter shared by
-# `excludeRulesFrom` / `excludeAnimationsRulesFrom`, and the leaf-shape
-# harvest in `applicationExcludePatternsFrom` (Field::AppId + Operator::
-# AppIdMatches + non-empty pattern, with disabled / non-leaf / non-AppId
-# rules dropped). The v3→v4 migration tests exercise the END-TO-END id
-# derivation; this file covers the helpers in isolation.
-pwr_add_test(phosphorrules_test_exclusionrules test_exclusionrules.cpp)
