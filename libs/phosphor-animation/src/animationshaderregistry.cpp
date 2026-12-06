@@ -892,19 +892,14 @@ QList<PhosphorShaders::EntryCandidate> AnimationShaderRegistry::animationEntryCa
 {
     // Both generated mains route the final color through PHOSPHOR_FINALIZE_COLOR
     // (declared with an identity default in animation_uniforms.glsl, which the
-    // prologue includes). The guarded alias before main() maps it to the old
-    // name, which packs of an earlier contract still declare. The kwin-effect
-    // window-animation path overrides it with the sRGB → output-colorspace
-    // conversion HDR needs; every other
+    // prologue includes). The compositor's window-animation path overrides it
+    // with the sRGB → output-colorspace conversion HDR needs; every other
     // consumer compiles the identity form. See the hook's doc block in
     // animation_uniforms.glsl.
     //
     // Symmetric: one function, `t` is raw iTime (the runtime still flips it on
     // reverse legs, so the shader auto-mirrors with no direction code).
     static const QString transitionMain = QStringLiteral(
-        "#ifndef PHOSPHOR_FINALIZE_COLOR\n"
-        "#define PHOSPHOR_FINALIZE_COLOR(c) PZ_FINALIZE_COLOR(c)\n"
-        "#endif\n"
         "void main() {\n"
         "    fragColor = PHOSPHOR_FINALIZE_COLOR(pTransition(vTexCoord, iTime));\n"
         "}\n");
@@ -912,9 +907,6 @@ QList<PhosphorShaders::EntryCandidate> AnimationShaderRegistry::animationEntryCa
     // dispatches by direction, so the author never touches iIsReversed/iTime
     // and the `== 1` footgun is gone.
     static const QString inOutMain = QStringLiteral(
-        "#ifndef PHOSPHOR_FINALIZE_COLOR\n"
-        "#define PHOSPHOR_FINALIZE_COLOR(c) PZ_FINALIZE_COLOR(c)\n"
-        "#endif\n"
         "void main() {\n"
         "    float p_t = legProgress();\n"
         "    fragColor = PHOSPHOR_FINALIZE_COLOR(p_reversed ? pOut(vTexCoord, p_t) : pIn(vTexCoord, p_t));\n"
