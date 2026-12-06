@@ -273,7 +273,7 @@ private Q_SLOTS:
             manifest(QStringLiteral("short"), QStringLiteral("1.0.0"), R"("dependencies": {"fmt": "^0.3"})"));
         commitAndTag(repo, QStringLiteral("v1.0.0"));
         why = installer.planAdd(spec(QStringLiteral("short")), {}, false, plan);
-        QVERIFY2(why.contains(QLatin1String("no package index")), qPrintable(why));
+        QCOMPARE(why, QStringLiteral("short requires fmt with no source, and no package index is set up to find one"));
         // A dependency that is not a library.
         const QString needsTool = path(QStringLiteral("needs-tool"));
         initRepo(needsTool);

@@ -82,12 +82,12 @@ public:
         return {};
     }
 
-    QString indexSource(const QString& id, const Source* dependent, QString& spec) override
+    QString indexSource(const QString& id, const Source* dependent, const QString& dependentId, QString& spec) override
     {
         spec.clear();
         // A package from index X takes its short dependencies from X only.
         const QString from = dependent ? heldIndex(*dependent) : QString();
-        const QString by = dependent ? idOf(*dependent) : QString();
+        const QString& by = dependentId;
         const auto context = [&](const QString& why) {
             return dependent ? QStringLiteral("%1 requires %2: %3").arg(by, id, why) : why;
         };
@@ -114,9 +114,10 @@ public:
             // An installed package that an index gave keeps its source, also
             // when no index that could give it can be read. A new version of
             // it still fails the check of that index.
-            if (keepInstalled(id, from, spec))
-                return {};
-            return names.isEmpty() ? Catalog::indexSource(id, dependent, spec) : context(failed);
+            QString why;
+            if (keepInstalled(id, from, by, spec, why))
+                return why;
+            return names.isEmpty() ? Catalog::indexSource(id, dependent, dependentId, spec) : context(failed);
         }
         if (listing.isEmpty())
             return !from.isEmpty()
@@ -124,22 +125,19 @@ public:
                 : dependent ? QStringLiteral("%1 requires %2, which is in no package index").arg(by, id)
                             : QStringLiteral("%1 is in no package index").arg(id);
         if (listing.size() > 1) {
-            // The index that this plan or the lock file holds the ID to
-            // already, else the user must choose.
-            const auto held = std::find_if(listing.cbegin(), listing.cend(), [&](const QString& name) {
-                QString ignored;
-                const auto source = Source::parse(this->index(name, ignored)->packages.value(id).source);
-                return source && heldIndex(*source) == name;
-            });
-            if (held == listing.cend())
+            // The index of the lock file, else the user must choose. A hold
+            // of this plan does not choose: the result would depend on the
+            // order of the requirements.
+            const QString locked = m_lock.packages.value(id).index;
+            if (!listing.contains(locked))
                 return dependent
                     ? QStringLiteral("%1 requires %2, which is in the package indexes %3. Add NAME/%2 to choose one")
                           .arg(by, id, joinNames(listing))
                     : QStringLiteral("%1 is in the package indexes %2. Add NAME/%1 to choose one")
                           .arg(id, joinNames(listing));
-            listing = {*held};
+            listing = {locked};
         }
-        return takeFrom(listing.first(), id, spec);
+        return takeFrom(listing.first(), id, by, spec);
     }
 
     /// The source of @p id in the package index @p name, for `NAME/ID`.
@@ -150,18 +148,43 @@ public:
             return QStringLiteral("the package index %1 is not set up").arg(name);
         QString why;
         const PackageIndex* index = this->index(name, why);
-        if (!index)
-            return keepInstalled(id, name, spec) ? QString() : why;
+        if (!index) {
+            QString held;
+            return keepInstalled(id, name, {}, spec, held) ? held : why;
+        }
         if (!index->packages.contains(id))
             return QStringLiteral("%1 is not in the package index %2").arg(id, name);
-        return takeFrom(name, id, spec);
+        return takeFrom(name, id, {}, spec);
     }
 
-    /// Holds @p source to the package index @p index: its versions are
-    /// those that the index lists, with the files that it pins.
-    void hold(const Source& source, const QString& index, const QString& id)
+    /// Holds @p source of @p id to the package index @p index for
+    /// @p dependent (empty: the user): its versions are those that the
+    /// index lists, with the files that it pins. A hold from the lock file
+    /// gives way. A hold of this plan to another index is refused, so the
+    /// order of the requirements never chooses the pins.
+    QString hold(const Source& source, const QString& index, const QString& id, const QString& dependent)
     {
-        m_held.insert(PackageIndex::sourceKey(source), {index, id});
+        const QString key = PackageIndex::sourceKey(source);
+        const auto it = m_held.constFind(key);
+        if (it != m_held.cend() && !it->seeded) {
+            if (it->index == index)
+                return {};
+            const auto who = [](const QString& by) {
+                return by.isEmpty() ? QStringLiteral("the user") : by;
+            };
+            return QStringLiteral(
+                       "%1 needs %2 from the package index %3, and %4 needs it from the package index %5. One plan "
+                       "takes a source from one index only")
+                .arg(who(it->dependent), id, it->index, who(dependent), index);
+        }
+        m_held.insert(key, {index, id, dependent, false});
+        return {};
+    }
+    /// Holds @p source of the installed @p id to the package index of its
+    /// lock entry, until a hold of this plan replaces it.
+    void holdInstalled(const Source& source, const QString& index, const QString& id)
+    {
+        m_held.insert(PackageIndex::sourceKey(source), {index, id, {}, true});
     }
     /// The package index that @p source is held to, else empty.
     QString heldIndex(const Source& source) const
@@ -187,7 +210,6 @@ public:
             return why;
         if (const QString why = Manifest::read(candidate.directory, m_profile, out); !why.isEmpty())
             return why;
-        m_ids.insert(PackageIndex::sourceKey(source), out.id);
         if (listed) {
             if (out.kind != listed->kind)
                 return QStringLiteral("%1 %2 declares the kind %3, and the package index %4 lists the kind %5")
@@ -244,6 +266,8 @@ private:
     {
         QString index;
         QString id;
+        QString dependent; ///< the package that asked for the hold; empty: the user
+        bool seeded = false; ///< from the lock file
     };
 
     bool hasIndex(const QString& name) const
@@ -265,43 +289,30 @@ private:
         return why.isEmpty() ? &loaded->index : nullptr;
     }
 
-    /// The ID of the package at @p source, as far as this plan knows it.
-    QString idOf(const Source& source) const
-    {
-        const QString key = PackageIndex::sourceKey(source);
-        if (const auto held = m_held.constFind(key); held != m_held.cend())
-            return held->id;
-        if (const auto id = m_ids.constFind(key); id != m_ids.cend())
-            return *id;
-        for (const LockEntry& entry : m_lock.packages) {
-            const auto installed = Source::parse(entry.source);
-            if (installed && installed->sameAs(source))
-                return entry.id;
-        }
-        return source.spec;
-    }
-
-    /// The source of @p id from the package index @p name, which lists it.
-    QString takeFrom(const QString& name, const QString& id, QString& spec)
+    /// The source of @p id from the package index @p name, which lists it,
+    /// for @p dependent.
+    QString takeFrom(const QString& name, const QString& id, const QString& dependent, QString& spec)
     {
         QString why;
         spec = index(name, why)->packages.value(id).source;
         if (const auto source = Source::parse(spec))
-            hold(*source, name, id);
+            return hold(*source, name, id, dependent);
         return {};
     }
 
     /// The source of the installed @p id that an index gave (the index
-    /// @p from, when it is not empty), held to that index.
-    bool keepInstalled(const QString& id, const QString& from, QString& spec)
+    /// @p from, when it is not empty), held to that index for @p dependent.
+    /// @p why is the reason that the hold is refused.
+    bool keepInstalled(const QString& id, const QString& from, const QString& dependent, QString& spec, QString& why)
     {
+        why.clear();
         const auto installed = m_lock.packages.constFind(id);
         if (installed == m_lock.packages.cend() || installed->index.isEmpty()
             || (!from.isEmpty() && installed->index != from))
             return false;
         spec = installed->source;
         if (const auto source = Source::parse(spec))
-            hold(*source, installed->index, id);
+            why = hold(*source, installed->index, id, dependent);
         return true;
     }
 
@@ -315,7 +326,10 @@ private:
         if (held == m_held.cend())
             return {};
         if (!hasIndex(held->index))
-            return QStringLiteral("the package index %1 of %2 is not set up").arg(held->index, held->id);
+            return QStringLiteral(
+                       "%2 comes from the package index %1, which is not set up. Add the index again, or "
+                       "remove %2")
+                .arg(held->index, held->id);
         QString why;
         const PackageIndex* index = this->index(held->index, why);
         if (!index)
@@ -427,8 +441,6 @@ private:
     std::function<const LoadedIndex*(const QString&)> m_loadIndex;
     /// The package index that each source is held to, by its sourceKey().
     QHash<QString, Hold> m_held;
-    /// The ID of each source whose manifest this plan read, by its sourceKey().
-    QHash<QString, QString> m_ids;
 };
 
 namespace {
@@ -496,6 +508,13 @@ struct Installer::Private
         return &it->second;
     }
 
+    bool hasIndex(const QString& name) const
+    {
+        return std::any_of(profile.indexes.cbegin(), profile.indexes.cend(), [&](const IndexSource& index) {
+            return index.name == name;
+        });
+    }
+
     /// The names of the indexes whose copy this plan read, in the order of
     /// the profile.
     QStringList offlineIndexes() const
@@ -534,7 +553,7 @@ struct Installer::Private
         for (const LockEntry& entry : lock.packages) {
             const auto source = Source::parse(entry.source);
             if (!entry.index.isEmpty() && source && !(leaving && leaving->sameAs(*source)))
-                made->hold(*source, entry.index, entry.id);
+                made->holdInstalled(*source, entry.index, entry.id);
         }
         return made;
     }
@@ -658,6 +677,7 @@ QString Installer::open()
     if (d->storeLock)
         return {};
     QStringList names;
+    QHash<QString, QString> caches;
     for (const IndexSource& index : std::as_const(d->profile.indexes)) {
         if (!isIndexName(index.name))
             return QStringLiteral(
@@ -669,6 +689,13 @@ QString Installer::open()
         names << index.name;
         if (!index.url.startsWith(QLatin1String("https://")) && !index.url.startsWith(QLatin1String("file:")))
             return QStringLiteral("the URL of the package index %1 is not an https or file URL").arg(index.name);
+        if (index.cache.isEmpty())
+            continue;
+        const QString cache = QDir::cleanPath(QFileInfo(index.cache).absoluteFilePath());
+        if (const auto twin = caches.constFind(cache); twin != caches.cend())
+            return QStringLiteral("the package indexes %1 and %2 have one copy file, %3. Each index needs its own")
+                .arg(*twin, index.name, cache);
+        caches.insert(cache, index.name);
     }
     if (!QDir::isAbsolutePath(d->profile.storeDir) || !QDir::isAbsolutePath(d->profile.linkDir)
         || !QDir::isAbsolutePath(d->profile.lockFile))
@@ -721,7 +748,7 @@ QString Installer::planAdd(const QString& spec, const QString& rangeText, bool r
         // Each plan asks the sources and the indexes again: a tag can come
         // between two plans.
         d->newCatalog();
-        const QString failed = indexName.isEmpty() ? d->fetcher().indexSource(id, nullptr, given)
+        const QString failed = indexName.isEmpty() ? d->fetcher().indexSource(id, nullptr, {}, given)
                                                    : d->fetcher().indexSourceIn(indexName, id, given);
         if (!failed.isEmpty())
             return failed;
@@ -759,6 +786,13 @@ QString Installer::planAdd(const QString& spec, const QString& rangeText, bool r
     // state in the app: only on the user's explicit word.
     if (const auto installed = d->lock.packages.constFind(manifest.id); installed != d->lock.packages.cend()) {
         const auto from = Source::parse(installed->source);
+        const QString toIndex = d->fetcher().heldIndex(*source);
+        if (!replace && from && from->sameAs(*source) && !installed->index.isEmpty() && !toIndex.isEmpty()
+            && installed->index != toIndex)
+            return QStringLiteral(
+                       "%1 is installed from the package index %2. Replace it to take it from the package "
+                       "index %3")
+                .arg(manifest.id, installed->index, toIndex);
         if (!replace && (!from || !from->sameAs(*source)))
             return QStringLiteral(
                        "%1 holds the package %2, which is installed from %3 already. Remove that package "
@@ -781,7 +815,17 @@ QString Installer::planUpdate(const QStringList& ids, Plan& out)
         if (!d->lock.packages.contains(id) || !d->lock.packages.value(id).direct())
             return QStringLiteral("%1 is not a package that was added").arg(id);
     }
-    const QStringList except = ids.isEmpty() ? d->lock.packages.keys() : d->closure(ids);
+    // An update of every package keeps those whose index left the profile:
+    // they cannot be checked, and the others still move.
+    QStringList except;
+    if (ids.isEmpty()) {
+        for (const LockEntry& entry : std::as_const(d->lock.packages)) {
+            if (entry.index.isEmpty() || d->hasIndex(entry.index))
+                except << entry.id;
+        }
+    } else {
+        except = d->closure(ids);
+    }
     return d->plan(d->roots({}), d->seed(except), out);
 }
 

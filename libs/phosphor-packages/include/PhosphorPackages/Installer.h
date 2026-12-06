@@ -93,25 +93,30 @@ public:
     /// not held to an index, unless an index gives the same source in this
     /// plan for a dependency in the short form. A dependency in the short
     /// form of a package from index X resolves only through X. Of another
-    /// package, it resolves through the one index that lists it. An
+    /// package, it resolves through the one index that lists it. When
+    /// several indexes list it, the index of its lock entry is kept, else
+    /// the plan is refused. One plan holds a source to one index: two
+    /// packages that need one source from two indexes are refused. An
     /// installed package with the same ID and source moves to the new range.
-    /// One with the same ID from another source is refused, unless
-    /// @p replace: the app then asks about every permission again, because
-    /// its approvals are by ID.
+    /// One with the same ID from another source or from another index is
+    /// refused, unless @p replace: the app then asks about every permission
+    /// again, because its approvals are by ID.
     QString planAdd(const QString& spec, const QString& range, bool replace, Plan& out);
     /// Moves @p ids (each package that the user added, when empty), and the
     /// libraries that only they require, to the highest versions in their
     /// ranges. A library that another package requires too keeps its version
     /// while it is in every range. A package from an index stays on that
     /// index. When the index is no longer in the profile, a new version of
-    /// the package is refused.
+    /// the package is refused. An update of every package (empty @p ids)
+    /// keeps such packages as they are, and moves the others.
     QString planUpdate(const QStringList& ids, Plan& out);
     /// Removes the package @p id that the user added, and each library that
     /// nothing requires any more.
     QString planRemove(const QString& id, Plan& out);
     /// Goes back to the packages before the last change. It restores the
-    /// pins of the lock file with no check against the package index: the
-    /// lock file is the user's own record.
+    /// earlier lock entries, with their pins and the names of their indexes,
+    /// and checks them against no package index: the lock file is the
+    /// user's own record.
     QString planRollback(Plan& out);
     /// Puts the files of each package of @p plan in the store, writes the
     /// lock file, links the packages and removes what no lock entry needs.

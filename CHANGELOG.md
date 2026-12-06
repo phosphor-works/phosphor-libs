@@ -16,7 +16,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
   copy for offline use. A package that one index lists installs by its ID, and `NAME/ID` chooses an index. A
   dependency in the short form `"id": "^0.3"` resolves through the index of the package that requires it. Only the
   versions that an index lists install, with files that match its pins. The lock file records the index of each
-  package, so an update stays on it. `PackageIndex::search()` finds packages by words.
+  package, so an update stays on it, and a move to another index needs a replace. `PackageIndex::search()` finds
+  packages by words.
 - phosphor-packages: a new library that installs the script packages of an app. It reads the installer fields of
   `package.json`, version ranges, the SHA-256 tree hash of a package, the lock file `packages.lock.json`, and the
   store of installed packages with a link to the version in use. The app passes its name, its API version, its

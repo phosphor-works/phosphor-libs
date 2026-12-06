@@ -163,9 +163,15 @@ QString PackageIndex::load(const AppProfile& profile, const IndexSource& index, 
         if (const QString refused = parse(json, profile, out, local); !refused.isEmpty())
             return failed(refused);
         if (!index.cache.isEmpty()) {
+            // The copy records its URL: after a change of the URL, an old copy
+            // does not stand in for the index.
+            const QByteArray wrapped =
+                QJsonDocument(QJsonObject{{QStringLiteral("url"), index.url},
+                                          {QStringLiteral("index"), QJsonDocument::fromJson(json).object()}})
+                    .toJson(QJsonDocument::Compact);
             QDir().mkpath(QFileInfo(index.cache).absolutePath());
             QSaveFile copy(index.cache);
-            if (!copy.open(QIODevice::WriteOnly) || copy.write(json) != json.size() || !copy.commit())
+            if (!copy.open(QIODevice::WriteOnly) || copy.write(wrapped) != wrapped.size() || !copy.commit())
                 qWarning("cannot write the copy of the package index %s to %s: %s", qPrintable(index.name),
                          qPrintable(index.cache), qPrintable(copy.errorString()));
         }
@@ -176,7 +182,13 @@ QString PackageIndex::load(const AppProfile& profile, const IndexSource& index, 
     QFile copy(index.cache);
     if (!unreachable || index.cache.isEmpty() || !copy.open(QIODevice::ReadOnly))
         return failed(why);
-    if (const QString cached = parse(copy.read(profile.limits.maxDownloadBytes + 1), profile, out, local);
+    const QJsonObject wrapper = QJsonDocument::fromJson(copy.read(profile.limits.maxDownloadBytes + 65536)).object();
+    // A copy of another URL is no copy of this index.
+    if (wrapper.value(QLatin1String("url")).toString() != index.url)
+        return failed(why);
+    if (const QString cached =
+            parse(QJsonDocument(wrapper.value(QLatin1String("index")).toObject()).toJson(QJsonDocument::Compact),
+                  profile, out, local);
         !cached.isEmpty())
         return failed(QStringLiteral("%1. Its copy is not valid: %2").arg(why, cached));
     offline = true;
