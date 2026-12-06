@@ -34,9 +34,22 @@ struct Plan
 {
     Lock next;
     QList<Change> changes;
-    /// Whether the plan read the copy of the package index, because the
-    /// index could not be reached. The app can warn that it may be old.
-    bool indexOffline = false;
+    /// The names of the package indexes whose copy the plan read, because
+    /// the index could not be reached. The app can warn that they may be old.
+    QStringList offlineIndexes;
+};
+
+/// One package index of the profile, as Installer::loadIndexes() read it.
+struct LoadedIndex
+{
+    QString name;
+    /// Empty when the index cannot be read.
+    PackageIndex index;
+    /// Whether it is the copy of the last good read, because the index
+    /// could not be reached.
+    bool offline = false;
+    /// Why the index cannot be read, else empty.
+    QString error;
 };
 
 /// The installer of an app: add, update, remove, roll back, sync and verify,
@@ -49,32 +62,49 @@ struct Plan
 class PHOSPHORPACKAGES_EXPORT Installer
 {
 public:
+    using LoadedIndex = PhosphorPackages::LoadedIndex;
+
     explicit Installer(AppProfile profile);
     ~Installer();
     Installer(const Installer&) = delete;
     Installer& operator=(const Installer&) = delete;
 
     /// Takes the lock of the store. Every other call needs it. Returns the
-    /// reason that it cannot, else an empty string.
+    /// reason that it cannot, else an empty string. It refuses a profile
+    /// with an index name that is not valid or that two indexes share, and
+    /// an index URL that is not https or file.
     QString open();
     /// The lock file as it is.
     const Lock& lock() const;
 
     /// Installs the package at @p spec, at the highest version in @p range,
-    /// with the libraries that it requires. @p spec is a source, or the ID
-    /// of an entry of the package index: then only the versions that the
-    /// index lists install, and their files must match its pins. A source
-    /// that is given explicitly is not held to the index, unless the index
-    /// gives the same source in this plan for a dependency in the short
-    /// form. An installed package with the same ID and source moves to the
-    /// new range. One with the same ID from another source is refused,
-    /// unless @p replace: the app then asks about every permission again,
-    /// because its approvals are by ID.
+    /// with the libraries that it requires. @p spec is one of these:
+    ///
+    /// | Spec | Package |
+    /// | --- | --- |
+    /// | a source (Source) | from that source, held to no index |
+    /// | `ID` | the entry of the one package index that lists the ID |
+    /// | `NAME/ID` | the entry of the package index NAME |
+    ///
+    /// An `ID` that several indexes list is refused, and the message names
+    /// them. A package from an index is held to that index: only the
+    /// versions that it lists install, with files that match its pins, and
+    /// the lock file records the index. A source that is given explicitly is
+    /// not held to an index, unless an index gives the same source in this
+    /// plan for a dependency in the short form. A dependency in the short
+    /// form of a package from index X resolves only through X. Of another
+    /// package, it resolves through the one index that lists it. An
+    /// installed package with the same ID and source moves to the new range.
+    /// One with the same ID from another source is refused, unless
+    /// @p replace: the app then asks about every permission again, because
+    /// its approvals are by ID.
     QString planAdd(const QString& spec, const QString& range, bool replace, Plan& out);
     /// Moves @p ids (each package that the user added, when empty), and the
     /// libraries that only they require, to the highest versions in their
     /// ranges. A library that another package requires too keeps its version
-    /// while it is in every range.
+    /// while it is in every range. A package from an index stays on that
+    /// index. When the index is no longer in the profile, a new version of
+    /// the package is refused.
     QString planUpdate(const QStringList& ids, Plan& out);
     /// Removes the package @p id that the user added, and each library that
     /// nothing requires any more.
@@ -96,10 +126,12 @@ public:
     /// Checks each package of the lock file against its tree hash, and each
     /// link. Returns the problems.
     QStringList verify() const;
-    /// The package index of the profile, read on its first use after each
-    /// plan starts: from its URL, else from the copy of the last read
-    /// (@p offline).
-    QString loadIndex(PackageIndex& out, bool& offline);
+    /// Reads every package index of the profile again, in the order of the
+    /// profile: from its URL, else from the copy of the last good read
+    /// (LoadedIndex::offline). An index that cannot be read has an error and
+    /// no entries, and the others still load. Each plan reads the indexes
+    /// again on its first use of each one.
+    QList<LoadedIndex> loadIndexes();
 
 private:
     struct Private;

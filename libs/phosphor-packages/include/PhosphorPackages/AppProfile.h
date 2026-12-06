@@ -6,6 +6,7 @@
 #include <PhosphorPackages/phosphorpackages_export.h>
 
 #include <QByteArray>
+#include <QList>
 #include <QString>
 #include <QStringList>
 
@@ -22,6 +23,21 @@ struct Limits
     int maxEntries = 8192; ///< the entries of an archive or a Git tree, also those that it skips
     int maxPackages = 64; ///< the packages of one resolution, the libraries included
     int timeoutSeconds = 300; ///< one run of git, or one download
+};
+
+/// One package index of the app.
+struct IndexSource
+{
+    /// The name that the user and the lock file give the index: 1 to 32 of
+    /// `a-z`, `0-9` and `-`, not starting with `-` (isIndexName()). Each
+    /// index of a profile has its own name.
+    QString name;
+    /// The https or file URL of its index.json. Only an index from a file
+    /// can name local sources.
+    QString url;
+    /// The file where the installer keeps the last good read of this index,
+    /// for offline use. Empty: no copy.
+    QString cache;
 };
 
 /// What the app tells the installer: its name, the script API that its
@@ -54,12 +70,11 @@ struct PHOSPHORPACKAGES_EXPORT AppProfile
     QString lockFile;
     /// The git program.
     QString gitProgram = QStringLiteral("git");
-    /// The package index, an https or file URL of its index.json. Empty: no
-    /// index, and a dependency or an add needs a source.
-    QString indexUrl;
-    /// Where the installer keeps the last index that it read, for offline
-    /// use. Empty: no copy.
-    QString indexCache;
+    /// The package indexes, in the user's order. Empty: no index, and a
+    /// dependency or an add needs a source. A package ID that only one
+    /// index lists installs by its ID. When several indexes list it, the
+    /// user names one with `NAME/ID`.
+    QList<IndexSource> indexes;
     Limits limits;
 
     /// Why a package cannot hold the file @p relativePath with @p content,
@@ -73,5 +88,9 @@ struct PHOSPHORPACKAGES_EXPORT AppProfile
 /// Whether @p id is a package ID: 1 to 64 letters, digits, `_` and `-`, not
 /// starting with `-`.
 PHOSPHORPACKAGES_EXPORT bool isPackageId(const QString& id);
+
+/// Whether @p name is a package index name: 1 to 32 of `a-z`, `0-9` and `-`,
+/// not starting with `-`.
+PHOSPHORPACKAGES_EXPORT bool isIndexName(const QString& name);
 
 } // namespace PhosphorPackages

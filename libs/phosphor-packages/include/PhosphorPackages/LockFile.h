@@ -33,9 +33,9 @@ struct PHOSPHORPACKAGES_EXPORT LockEntry
     QString range;
     /// The packages that require it, by ID.
     QStringList requiredBy;
-    /// Whether the package index gave its source: an update takes only the
-    /// versions that the index lists.
-    bool indexed = false;
+    /// The name of the package index that gave its source, else empty. An
+    /// update takes only the versions that this index lists, with its pins.
+    QString index;
 
     /// Whether the user added it, not only a package that requires it.
     bool direct() const

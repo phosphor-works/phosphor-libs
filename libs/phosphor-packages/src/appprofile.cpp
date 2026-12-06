@@ -110,4 +110,10 @@ bool isPackageId(const QString& id)
     return re.match(id).hasMatch();
 }
 
+bool isIndexName(const QString& name)
+{
+    static const QRegularExpression re(QStringLiteral("\\A[a-z0-9][a-z0-9-]{0,31}\\z"));
+    return re.match(name).hasMatch();
+}
+
 } // namespace PhosphorPackages
