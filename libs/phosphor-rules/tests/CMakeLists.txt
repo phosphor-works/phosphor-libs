@@ -62,6 +62,7 @@ endfunction()
 
 pwr_add_test(phosphorrules_test_matchtypes test_matchtypes.cpp)
 pwr_add_test(phosphorrules_test_windowquery test_windowquery.cpp)
+pwr_add_test(phosphorrules_test_fieldregistry test_fieldregistry.cpp)
 pwr_add_test(phosphorrules_test_matchexpression test_matchexpression.cpp)
 pwr_add_test(phosphorrules_test_actionregistry test_actionregistry.cpp)
 pwr_add_test(phosphorrules_test_rule test_rule.cpp)

@@ -7,9 +7,11 @@
 // so the tests register this small one: actions of each shape the machinery
 // handles (context and window domain, two types that share a slot, a slot
 // scoped by a param, three scoped exclusions and a blanket one) and the
-// evaluator scopes that go with them. It is test data only. A real
+// evaluator scopes that go with them. It also has four registered match
+// fields, one of each shape (see TestField). It is test data only. A real
 // vocabulary comes from the library or app that owns it.
 
+#include <PhosphorRules/FieldRegistry.h>
 #include <PhosphorRules/MatchTypes.h>
 #include <PhosphorRules/RuleAction.h>
 
@@ -211,6 +213,66 @@ inline void registerTestVocabulary(ActionRegistry& registry = ActionRegistry::in
         .terminalTypes = {QString(ActionType::Exclude), QString(ActionType::ExcludeAnimations)},
         .includeTags = {effect},
     });
+}
+
+/// The registered match fields of the tests, one of each shape.
+namespace TestField {
+/// A window string field, absent when the query has no value ("group").
+inline constexpr Field Group{FirstRegisteredField};
+/// A window bool field ("isPinned").
+inline constexpr Field IsPinned{FirstRegisteredField + 1};
+/// A context string field with a closed vocabulary, Equals only, and an empty
+/// default, so it is present on every query ("stage").
+inline constexpr Field Stage{FirstRegisteredField + 2};
+/// A context int field, absent when the query has no value ("load").
+inline constexpr Field Load{FirstRegisteredField + 3};
+} // namespace TestField
+
+/// The wire values of TestField::Stage.
+namespace StageToken {
+inline constexpr QLatin1StringView Draft{"draft"};
+inline constexpr QLatin1StringView Live{"live"};
+} // namespace StageToken
+
+/// Register the test fields in @p registry.
+inline void registerTestFields(FieldRegistry& registry = FieldRegistry::instance())
+{
+    registry.registerField(FieldDefinition{
+        .field = TestField::Group,
+        .wire = QStringLiteral("group"),
+        .type = FieldType::String,
+        .source = FieldSource::Window,
+    });
+    registry.registerField(FieldDefinition{
+        .field = TestField::IsPinned,
+        .wire = QStringLiteral("isPinned"),
+        .type = FieldType::Bool,
+        .source = FieldSource::Window,
+    });
+    registry.registerField(FieldDefinition{
+        .field = TestField::Stage,
+        .wire = QStringLiteral("stage"),
+        .type = FieldType::String,
+        .source = FieldSource::Context,
+        .operators = {Operator::Equals},
+        .defaultValue = QString(),
+        .kind = QStringLiteral("stage"),
+        .enumWireValues = {QString(StageToken::Draft), QString(StageToken::Live)},
+    });
+    registry.registerField(FieldDefinition{
+        .field = TestField::Load,
+        .wire = QStringLiteral("load"),
+        .type = FieldType::Int,
+        .source = FieldSource::Context,
+    });
+}
+
+/// Remove the test fields from @p registry.
+inline void unregisterTestFields(FieldRegistry& registry = FieldRegistry::instance())
+{
+    for (const Field field : {TestField::Group, TestField::IsPinned, TestField::Stage, TestField::Load}) {
+        registry.unregisterField(field);
+    }
 }
 
 } // namespace PhosphorRules::TestVocabulary

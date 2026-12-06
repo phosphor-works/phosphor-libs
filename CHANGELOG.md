@@ -12,6 +12,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- phosphor-rules: registered match fields. `FieldRegistry` (`FieldRegistry.h`) takes a `FieldDefinition` from a
+  consumer: the id (at or above `FirstRegisteredField`), the wire string, the value kind, the source (window or
+  context), the operators, a default value and editor hints. A leaf on a registered field loads, evaluates and is
+  written like a leaf on a built-in field. `WindowQuery::registeredValues` carries the value of a registered field by
+  its id. `allFields()`, `operatorsFor()`, `fieldType()` and `fieldIsKnown()` answer for both kinds of field.
+- phosphor-rules: a leaf on a field that the process did not register is kept as an opaque leaf, with a warning, and
+  written back unchanged. An expression that holds one never matches. Before, the loader dropped the whole match,
+  so a process without a vocabulary deleted those rules from `rules.json` at its next save.
 - phosphor-packages: package indexes. `AppProfile::indexes` names reviewed `index.json` files, each with a name and a
   copy for offline use. A package that one index lists installs by its ID, and `NAME/ID` chooses an index. A
   dependency in the short form `"id": "^0.3"` resolves through the index of the package that requires it. Only the
@@ -93,6 +101,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Removed
 
+- phosphor-rules (0.3.0, breaking): the placement match fields `Mode`, `Zone`, `IsSnapped`, `IsTiled`,
+  `IsFloating`, `TiledWindowCount` and `ActiveLayout`, their `WindowQuery` members, and `ModeToken` and
+  `kModeTokens`. phosphor-engine-rules registers them with the same wire strings. The built-in fields after them have
+  new numbers, `FieldCount` is now `BuiltinFieldCount`, and the classifier functions are no longer inline.
 - phosphor-rules: `ActionTypes.h`, `ActionParams.h`, `ActionSlots.h`, `ContextRuleBridge.h`, `ExclusionRules.h`, the
   `Tag` constants and `ruleHasLiveEffectAction()` are removed. They are in `phosphor-engine-rules` in
   phosphor-engine-libs now.

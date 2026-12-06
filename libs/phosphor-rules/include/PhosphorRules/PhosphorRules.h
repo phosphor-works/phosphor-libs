@@ -11,6 +11,7 @@
  * action vocabulary: the owner of each action registers it. It provides:
  *
  *   - MatchTypes        — Field / Operator enums + strict string conversion
+ *   - FieldRegistry     — the match fields that a consumer registers
  *   - WindowQuery       — the attribute bag an expression is evaluated against
  *   - MatchExpression   — the composable leaf/composite predicate tree
  *   - RuleAction        — pluggable slot-based action descriptors, the
@@ -28,6 +29,7 @@
  * those belong to the consumers.
  */
 
+#include "FieldRegistry.h"
 #include "IdentityKey.h"
 #include "MatchExpression.h"
 #include "MatchTypes.h"

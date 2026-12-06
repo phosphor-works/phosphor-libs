@@ -15,11 +15,16 @@ The library has no action vocabulary. The `ActionRegistry` starts empty. The lib
 an action registers its descriptor and its evaluator scopes at the composition root of each process, before a rule
 loads.
 
+The built-in match fields are the window and context attributes that every window manager has: app id, class,
+title, screen, desktop, activity, size and the state flags. A consumer adds the terms of its own domain to the
+`FieldRegistry` in the same way.
+
 ## Key types
 
 | Header | Purpose |
 |---|---|
-| `MatchTypes.h` | `Field` / `Operator` enums and strict string conversion |
+| `MatchTypes.h` | `Field` / `Operator` enums, the built-in field table and strict string conversion |
+| `FieldRegistry.h` | `FieldDefinition` and `FieldRegistry`: the match fields that a consumer registers |
 | `WindowQuery.h` | The attribute bag that an expression is evaluated against |
 | `MatchExpression.h` | Composable leaf/composite predicate tree, JSON, cached regex |
 | `RuleAction.h` | `RuleAction`, `ActionDescriptor`, `ParamSchema`, `EvaluatorScope` and `ActionRegistry` |
@@ -64,6 +69,33 @@ if (const std::optional<RuleAction> applied = result.slot(QStringLiteral("color"
     // apply applied->params
 }
 ```
+
+## Registered fields
+
+A consumer registers a field as data: an id at or above `FirstRegisteredField`, the wire string, the value kind, the
+source (window or context), the operators, a default value and editor hints.
+
+```cpp
+inline constexpr Field Stage{FirstRegisteredField};
+
+FieldRegistry::instance().registerField(FieldDefinition{
+    .field = Stage,
+    .wire = QStringLiteral("stage"),
+    .type = FieldType::String,
+    .source = FieldSource::Context,
+    .operators = {Operator::Equals},
+    .defaultValue = QString(), // present on every query, empty when unknown
+});
+
+WindowQuery query;
+query.registeredValues.insert(Stage, QStringLiteral("live"));
+```
+
+The classifier functions of `MatchTypes.h` answer for a registered field as for a built-in one. A field with no
+default value is absent from a query that carries no value for it, so a positive leaf on it is false.
+
+A leaf on a field that the process did not register loads as an opaque leaf, with a warning, and is written back
+unchanged. An expression that holds an opaque leaf never matches, also under a negation.
 
 ## Evaluation model
 
