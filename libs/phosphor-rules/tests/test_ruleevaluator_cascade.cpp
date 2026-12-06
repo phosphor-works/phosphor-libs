@@ -7,8 +7,8 @@
 // priority that preserves the legacy cascade ordering
 // (exact > screen+activity > screen+desktop > screen-only > catch-all default)
 // and proves the RuleEvaluator resolves each query to the highest-priority
-// match. The match expression still comes from `ContextRuleBridge`; the
-// priorities are now the caller's, chosen here by pinned-dimension count.
+// match. The priorities are the caller's, chosen here by pinned-dimension
+// count.
 //
 // Explicit priorities (Context band base = 300):
 //   exact (screen+desktop+activity)  306
@@ -19,14 +19,15 @@
 
 #include "RuleTestHelpers.h"
 
-#include <PhosphorRules/ContextRuleBridge.h>
-
 #include <QTest>
 
 using namespace PhosphorRules;
 using namespace PhosphorRules::TestHelpers;
+using namespace PhosphorRules::TestVocabulary;
 
 namespace {
+
+constexpr int kContextBandBase = 300;
 
 /// Explicit priority for a context rule, chosen to preserve the legacy cascade
 /// ordering under the priority-wins resolver. The resolver no longer derives
@@ -36,22 +37,20 @@ int cascadePriority(bool screenPinned, bool desktopPinned, bool activityPinned)
     if (!screenPinned && !desktopPinned && !activityPinned) {
         return 1; // catch-all default — the floor
     }
-    return ContextRuleBridge::kContextBandBase + (activityPinned ? 3 : 0) + (desktopPinned ? 2 : 0)
-        + (screenPinned ? 1 : 0);
+    return kContextBandBase + (activityPinned ? 3 : 0) + (desktopPinned ? 2 : 0) + (screenPinned ? 1 : 0);
 }
 
 /// Builds a context-only rule pinning the given dimensions, with one
 /// engine-mode action carrying @p tag as its mode so the test can read back
-/// which rule won. The match expression comes from the production
-/// `ContextRuleBridge`; the priority is assigned locally by `cascadePriority`,
-/// since the resolver no longer derives it.
+/// which rule won. The priority is assigned locally by `cascadePriority`,
+/// since the resolver does not derive it.
 Rule contextRule(const QString& name, const QString& screenId, int desktop, const QString& activity, const QString& tag)
 {
     const bool screenPinned = !screenId.isEmpty();
     const bool desktopPinned = desktop > 0;
     const bool activityPinned = !activity.isEmpty();
 
-    const MatchExpression match = ContextRuleBridge::makeContextMatch(screenId, desktop, activity);
+    const MatchExpression match = contextMatch(screenId, desktop, activity);
     const int priority = cascadePriority(screenPinned, desktopPinned, activityPinned);
     return makeRule(name, priority, match, {engineMode(tag)});
 }
@@ -72,6 +71,10 @@ class TestRuleEvaluatorCascade : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void initTestCase()
+    {
+        TestVocabulary::registerTestVocabulary();
+    }
 
     // ── Full cascade ──
     // The priority ordering itself is proven through the resolver below

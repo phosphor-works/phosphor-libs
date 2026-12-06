@@ -8,6 +8,7 @@
 
 using namespace PhosphorRules;
 using namespace PhosphorRules::TestHelpers;
+using namespace PhosphorRules::TestVocabulary;
 
 namespace {
 
@@ -28,6 +29,10 @@ class TestRuleEvaluator : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void initTestCase()
+    {
+        TestVocabulary::registerTestVocabulary();
+    }
 
     // ── Empty / no-match ──
 

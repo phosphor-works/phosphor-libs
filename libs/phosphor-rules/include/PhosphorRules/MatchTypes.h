@@ -280,9 +280,9 @@ inline constexpr FieldDescriptor kFieldTable[] = {
     // stamps it and lets any rule carrying an assignment slot action compete.
     //
     // What a non-dimension context field does NOT do is take part in the
-    // Monitors page's per-context projections: `ContextRuleBridge::contextAxisFor`
-    // classifies a match pinning it as CatchAll and `isContextAssignmentRule`
-    // refuses it, so such a rule is never listed or rebuilt as a plain
+    // per-context projections of a consumer's context-rule bridge, which
+    // classifies a match pinning it as a catch-all and refuses it as an
+    // assignment, so such a rule is never listed or rebuilt as a plain
     // (screen, desktop, activity) assignment. It wins the cascade through
     // ordinary rule priority instead.
     //

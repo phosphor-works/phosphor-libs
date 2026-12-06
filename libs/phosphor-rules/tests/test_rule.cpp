@@ -8,12 +8,17 @@
 
 using namespace PhosphorRules;
 using namespace PhosphorRules::TestHelpers;
+using namespace PhosphorRules::TestVocabulary;
 
 class TestRule : public QObject
 {
     Q_OBJECT
 
 private Q_SLOTS:
+    void initTestCase()
+    {
+        TestVocabulary::registerTestVocabulary();
+    }
 
     void testValidRule()
     {
@@ -121,9 +126,12 @@ private Q_SLOTS:
         QJsonObject o;
         o.insert(QStringLiteral("id"), QUuid::createUuid().toString());
         o.insert(QStringLiteral("match"), QJsonObject{{QStringLiteral("all"), QJsonArray{}}});
-        // An action whose type is unregistered — dropped — leaving zero.
+        // A registered action whose params the descriptor rejects is dropped,
+        // and so is an action with no type. That leaves zero actions.
         QJsonArray actions;
-        actions.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("bogusAction")}});
+        actions.append(QJsonObject{{QStringLiteral("type"), QString(ActionType::SetOpacity)},
+                                   {QStringLiteral("value"), QStringLiteral("not a number")}});
+        actions.append(QJsonObject{{QStringLiteral("value"), 1}});
         o.insert(QStringLiteral("actions"), actions);
         QVERIFY(!Rule::fromJson(o).has_value());
     }
@@ -134,12 +142,61 @@ private Q_SLOTS:
         o.insert(QStringLiteral("id"), QUuid::createUuid().toString());
         o.insert(QStringLiteral("match"), QJsonObject{{QStringLiteral("all"), QJsonArray{}}});
         QJsonArray actions;
-        actions.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("bogusAction")}});
+        actions.append(QJsonObject{{QStringLiteral("type"), QString(ActionType::SetOpacity)},
+                                   {QStringLiteral("value"), QStringLiteral("not a number")}});
         actions.append(floatAction().toJson()); // one valid action survives
         o.insert(QStringLiteral("actions"), actions);
         const auto reloaded = Rule::fromJson(o);
         QVERIFY(reloaded.has_value());
         QCOMPARE(reloaded->actions.size(), 1);
+    }
+
+    /// An action of a type that this process did not register is kept as it
+    /// is and written back unchanged, so that a process that registers only
+    /// part of the vocabulary cannot delete the rest from the file.
+    void testJson_keepsUnregisteredActionAndWritesItBack()
+    {
+        QJsonObject o;
+        o.insert(QStringLiteral("id"), QUuid::createUuid().toString());
+        o.insert(QStringLiteral("name"), QStringLiteral("mixed"));
+        o.insert(QStringLiteral("match"), QJsonObject{{QStringLiteral("all"), QJsonArray{}}});
+        const QJsonObject unknown{{QStringLiteral("type"), QStringLiteral("someoneElsesAction")},
+                                  {QStringLiteral("value"), 7},
+                                  {QStringLiteral("nested"), QJsonObject{{QStringLiteral("k"), true}}}};
+        QJsonArray actions;
+        actions.append(unknown);
+        actions.append(floatAction().toJson());
+        o.insert(QStringLiteral("actions"), actions);
+
+        const auto rule = Rule::fromJson(o);
+        QVERIFY(rule.has_value());
+        QCOMPARE(rule->actions.size(), 2);
+        QCOMPARE(rule->actions.first().type, QStringLiteral("someoneElsesAction"));
+        QVERIFY(rule->isValid());
+        QCOMPARE(rule->toJson().value(QStringLiteral("actions")).toArray().first().toObject(), unknown);
+
+        // The unregistered action fills no slot and stops nothing.
+        RuleSet set;
+        QVERIFY(set.addRule(*rule));
+        WindowQuery q;
+        q.appId = QStringLiteral("org.example.app");
+        const ResolvedActions resolved = RuleEvaluator(set).resolve(q);
+        QCOMPARE(resolved.filledSlots(), QStringList{QString(ActionSlot::Float)});
+        QVERIFY(!resolved.isExcluded());
+    }
+
+    /// A rule whose only action is of an unregistered type is kept too.
+    void testJson_keepsRuleWithOnlyUnregisteredActions()
+    {
+        QJsonObject o;
+        o.insert(QStringLiteral("id"), QUuid::createUuid().toString());
+        o.insert(QStringLiteral("match"), QJsonObject{{QStringLiteral("all"), QJsonArray{}}});
+        o.insert(QStringLiteral("actions"),
+                 QJsonArray{QJsonObject{{QStringLiteral("type"), QStringLiteral("someoneElsesAction")}}});
+        const auto rule = Rule::fromJson(o);
+        QVERIFY(rule.has_value());
+        QCOMPARE(rule->actions.size(), 1);
+        QVERIFY(rule->validationIssues().isEmpty());
     }
 
     // ── validationIssues() ────────────────────────────────────────────────

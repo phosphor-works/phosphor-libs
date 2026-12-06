@@ -5,11 +5,9 @@
 
 // Public declaration of the library's logging categories. The category objects
 // themselves are defined in the library's TU (rulelogging.cpp); this
-// header simply re-exposes the declarations so header-only consumers (the
-// inline bridge in ContextRuleBridge.h) can emit warnings through the same
-// `org.phosphor.rule.*` channels the rest of the library uses.
-// (ExclusionRules moved its bodies into src/exclusionrules.cpp and includes
-// this header from the .cpp directly, not from its public header.)
+// header simply re-exposes the declarations so header-only consumers can emit
+// warnings through the same `org.phosphor.rule.*` channels the rest of the
+// library uses.
 
 #include <QLoggingCategory>
 

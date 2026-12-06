@@ -267,11 +267,9 @@ public:
      * marks the result excluded and stops the walk — correct for the sliced
      * exclusion evaluators, whose bound sets contain only rules of their own
      * exclusion family. An evaluator bound to the FULL rule store must narrow
-     * this: the Exclude family is scoped by consumer concern (placement /
-     * decorations / animations), and honouring an out-of-scope terminal action
-     * would let, say, a decoration-only opt-out cancel placement resolution
-     * for every lower-priority rule — the exact leak the scoped actions'
-     * documentation promises cannot happen.
+     * this: exclusions are scoped by consumer concern, and honouring an
+     * out-of-scope terminal action would let, say, a decoration-only opt-out
+     * cancel placement resolution for every lower-priority rule.
      *
      * With a scope set, a terminal action whose type is NOT in @p honoredTypes
      * is skipped entirely during resolution: it fills no slot (its slot ids are
@@ -286,6 +284,13 @@ public:
     {
         m_terminalScope = std::move(honoredTypes);
         clearCache();
+    }
+
+    /// Honor the terminal types of the registered @p scope (see
+    /// EvaluatorScope), so that the consumer and the validator read one list.
+    void useEvaluatorScope(const EvaluatorScope& scope)
+    {
+        setTerminalActionScope(QSet<QString>(scope.terminalTypes.cbegin(), scope.terminalTypes.cend()));
     }
 
     /// Number of live cache entries — for tests / benchmarks.

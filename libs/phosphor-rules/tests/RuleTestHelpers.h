@@ -6,12 +6,16 @@
 // Shared concise constructors for the phosphor-rules test suite. Header
 // only — every test that needs them includes this directly.
 
+#include "TestVocabulary.h"
+
 #include <PhosphorRules/PhosphorRules.h>
 
 #include <QJsonObject>
 #include <QUuid>
 
 namespace PhosphorRules::TestHelpers {
+
+using namespace PhosphorRules::TestVocabulary;
 
 inline RuleAction engineMode(const QString& mode)
 {
@@ -146,6 +150,43 @@ inline Rule makeRule(const QString& name, int priority, const MatchExpression& m
     r.priority = priority;
     r.match = match;
     r.actions = actions;
+    return r;
+}
+
+/// The context match of a (screen, desktop, activity) tuple: one leaf for
+/// each pinned dimension, the catch-all when none is pinned.
+inline MatchExpression contextMatch(const QString& screenId, int virtualDesktop, const QString& activity)
+{
+    QList<MatchExpression> children;
+    if (!screenId.isEmpty()) {
+        children.append(MatchExpression::makeLeaf(Field::ScreenId, Operator::Equals, screenId));
+    }
+    if (virtualDesktop > 0) {
+        children.append(MatchExpression::makeLeaf(Field::VirtualDesktop, Operator::Equals, virtualDesktop));
+    }
+    if (!activity.isEmpty()) {
+        children.append(MatchExpression::makeLeaf(Field::Activity, Operator::Equals, activity));
+    }
+    if (children.isEmpty()) {
+        return MatchExpression();
+    }
+    if (children.size() == 1) {
+        return children.first();
+    }
+    return MatchExpression::makeAll(children);
+}
+
+/// A context rule for @p screenId with a mode and a layout, its id derived
+/// from the screen id so that the same screen always gives the same id.
+inline Rule screenRule(const QString& screenId)
+{
+    Rule r;
+    r.id = QUuid::createUuidV5(QUuid(QStringLiteral("{5c1e2d3a-7b4f-4e6a-9c8d-0a1b2c3d4e5f}")), screenId);
+    r.name = screenId;
+    r.priority = 300;
+    r.match = contextMatch(screenId, 0, QString());
+    r.actions = {engineMode(QStringLiteral("snapping")),
+                 snappingLayout(QStringLiteral("{11111111-2222-3333-4444-555555555555}"))};
     return r;
 }
 

@@ -1,12 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Phosphor Works Team
 # SPDX-License-Identifier: LGPL-2.1-or-later
 #
-# PhosphorRules — the unified window/context rule engine.
+# PhosphorRules — the generic window/context rule engine.
 #
-# A single composable match-expression language, pluggable slot-based action
-# set, one serialization format, and one evaluation pipeline + match cache.
-# Both the GPL KWin effect and the GPL daemon link this LGPL library, so there
-# is exactly one match-code implementation (GPL->LGPL linking is permitted).
+# A single composable match-expression language, a registry of slot-based
+# actions, one serialization format, and one evaluation pipeline + match cache.
+# It ships no action vocabulary: the owner of each action registers it.
 #
 # This library does NOT own any QObject / QML / D-Bus surface — those belong
 # to the higher-level GPL settings app and adaptors.
@@ -18,7 +17,7 @@
 
 cmake_minimum_required(VERSION 3.16)
 
-set(PHOSPHORRULES_VERSION "0.1.0")
+set(PHOSPHORRULES_VERSION "0.2.0")
 
 # The Qt floor this library requires AND advertises in its generated
 # PhosphorRulesConfig.cmake. Taken from the top-level QT_MIN_VERSION when built in-tree so
@@ -82,27 +81,14 @@ set(phosphorrules_public_HDRS
     include/PhosphorRules/WindowQuery.h
     include/PhosphorRules/MatchExpression.h
     include/PhosphorRules/RuleAction.h
-    # The action vocabulary, split off RuleAction.h for file size. RuleAction.h
-    # includes all three, so a consumer that includes only RuleAction.h keeps
-    # compiling unchanged; they are installed by the glob below like every
-    # other public header.
-    include/PhosphorRules/ActionTypes.h
-    include/PhosphorRules/ActionParams.h
-    include/PhosphorRules/ActionSlots.h
     include/PhosphorRules/Rule.h
     include/PhosphorRules/RuleSet.h
     include/PhosphorRules/RuleEvaluator.h
     include/PhosphorRules/RuleStore.h
     include/PhosphorRules/RuleStoreWatcher.h
     include/PhosphorRules/RuleLogging.h
-    # In-memory bridges — public API, installed via the install(DIRECTORY)
-    # glob below. Listed here so the target carries them as sources (IDE
-    # visibility, install-intent parity with the rest of the public
-    # headers above). `ExclusionRules` has its body in `src/` (link edge,
-    # not header inline); `ContextRuleBridge` and `IdentityKey` are still
-    # header-only.
-    include/PhosphorRules/ContextRuleBridge.h
-    include/PhosphorRules/ExclusionRules.h
+    # Header-only key encoder, installed via the install(DIRECTORY) glob
+    # below like every other public header.
     include/PhosphorRules/IdentityKey.h
 )
 
@@ -111,16 +97,11 @@ set(phosphorrules_SRCS
     src/rulelogging.cpp
     src/matchexpression.cpp
     src/ruleaction.cpp
-    src/ruleaction_builtins_p.h
-    src/ruleaction_builtins_engine.cpp
-    src/ruleaction_builtins_appearance.cpp
-    src/ruleaction_builtins_indicators.cpp
     src/rule.cpp
     src/ruleset.cpp
     src/ruleevaluator.cpp
     src/rulestore.cpp
     src/rulestorewatcher.cpp
-    src/exclusionrules.cpp
 )
 
 add_library(PhosphorRules SHARED

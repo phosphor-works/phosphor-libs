@@ -14,15 +14,9 @@
 
 #include "phosphorrules_export.h"
 
-// The action VOCABULARY — type ids, param keys with their shared validation
-// bounds and token sets, and slot ids — lives in three companion headers,
-// split off purely for file size. They are included here rather than left to
-// the consumer: this header is the one every consumer already includes, and
-// the machinery below is unusable without the vocabulary, so the split must
-// not become an include-ordering puzzle at 40-odd call sites.
-#include "ActionParams.h"
-#include "ActionSlots.h"
-#include "ActionTypes.h"
+// This library ships no action vocabulary. The registry starts empty, and the
+// library or app that owns the meaning of an action registers its descriptor
+// (type id, slot, params, tags) at its composition root.
 
 namespace PhosphorRules {
 
@@ -31,7 +25,7 @@ namespace PhosphorRules {
  *
  * The evaluator runs two distinct query shapes against the rule set:
  *  - **Context queries** (windowless) — issued by the screen/desktop/activity
- *    resolution paths to ask "what engine mode / layout does this context use?".
+ *    resolution paths to ask "what does this context use?".
  *    They carry only `ScreenId` / `VirtualDesktop` / `Activity`; every
  *    window-property predicate evaluates false against them.
  *  - **Window queries** — issued per window to ask "what per-window behaviour
@@ -57,13 +51,13 @@ enum class ActionDomain : int {
  *
  * Conflict resolution during evaluation is **first-matching-rule-wins per
  * slot** — actions in different slots stack, actions in the same slot do not.
- * Some action types compute their slot from a `params` field (the animation
- * actions are scoped by their `event`), so the slot is resolved through the
+ * Some action types compute their slot from a `params` field (an action can
+ * be scoped by an event that it names), so the slot is resolved through the
  * registry rather than stored on the action.
  */
 struct PHOSPHORRULES_EXPORT RuleAction
 {
-    QString type; ///< registered action type id (e.g. `ActionType::SetEngineMode`)
+    QString type; ///< registered action type id
     /// Action-specific payload. NOTE: `"type"` is a **reserved param key** —
     /// `toJson()` writes `type` inline alongside `params`, so a `params`
     /// entry keyed `"type"` is clobbered on serialization (and stripped on
@@ -92,15 +86,10 @@ struct PHOSPHORRULES_EXPORT RuleAction
  *
  * The schema carries enough information for the editor UI to render an
  * input widget without the UI layer hand-maintaining a parallel per-type
- * switch. `kind` is a UI-side hint string (the canonical kinds are
- * `string`, `number`, `percent`, `enum`, `bool`, `color`, plus the
- * picker-aware kinds `snappingLayout`, `tilingAlgorithm`,
- * `scrollingTemplate`, `animationEvent`, `shaderEffect`, `shaderPreset`,
- * `overlayShader`, `overlayLayout`, `zoneOrdinals`, `zoneNames`,
- * `curveEditor`, `screenId`, `virtualDesktop`, `workspaceName`,
- * `decorationChain`); QML loaders dispatch on it. Labels stay in the GPL
- * settings layer because they need translation through PhosphorI18n::tr —
- * the lib only owns the structural part of the schema.
+ * switch. `kind` is a UI-side hint string. This library reads only the
+ * structural kinds below. The registrant of an action can use any other kind
+ * string for a picker of its own, and the editor dispatches on it. Labels
+ * stay in the settings layer of the app, because they need translation.
  *
  * The optional fields are populated by kind:
  *   - `number` / `percent` may carry `min` / `max` (display-unit bounds)
@@ -116,12 +105,9 @@ struct PHOSPHORRULES_EXPORT RuleAction
  *     QColor::HexArgb); seeded by the settings layer's `defaultPayloadFor`
  *     "color" branch (defaultDisplay is a double, so it cannot carry a colour
  *     seed). Shorter `#RGB`/`#RRGGBB` shapes still load for hand-edited values.
- *   - picker-aware kinds normally carry no schema state — the QML loader
- *     knows to swap in the catalogue-driven ComboBox — though one MAY carry
- *     advisory bounds the editor reads from the schema: an ordinal range
- *     (RouteToDesktop's `virtualDesktop` declares min/max, `zoneOrdinals`
- *     a max) or a per-character `max` on a name-like kind (`zoneNames`,
- *     `workspaceName`). The loader dispatches on `kind` alone either way.
+ *   - a picker kind of the registrant normally carries no schema state,
+ *     though it MAY carry advisory bounds that the editor reads (an ordinal
+ *     range, or a per-character `max` on a name-like kind).
  */
 struct PHOSPHORRULES_EXPORT ParamSchema
 {
@@ -132,79 +118,56 @@ struct PHOSPHORRULES_EXPORT ParamSchema
     std::optional<double> scale{}; ///< stored = display * scale; nullopt for unscaled kinds
     /// Initial display-unit value for the editor when a fresh rule is created.
     /// Falls back to `min` when unset. Needed for kinds whose `min` is a valid
-    /// but undesirable starting value — e.g. SetOpacity's `min = 0` means a
-    /// fresh rule would seed at 0% (invisible window) and saveable as-is; the
-    /// descriptor instead declares `defaultDisplay = 100.0` so the user starts
-    /// at "no visible change" and must deliberately lower it.
+    /// but undesirable starting value, such as an opacity whose `min` of 0
+    /// would seed an invisible window.
     std::optional<double> defaultDisplay{};
     QStringList enumWireValues{}; ///< wire values for `kind == "enum"`; empty otherwise
 };
 
-// ── Action tags — structural metadata for consumer-side filtering ──────────
-// Tags classify actions into overlapping behavioural groups. Consumers use
-// `ActionRegistry::hasTag()` / `typesWithTag()` instead of maintaining
-// parallel type-list helpers. Adding a tag to a new action is one descriptor
-// field edit; no consumer call-site changes. Tags compose via intersection:
-// e.g. the animation-override actions (the 3 Override* actions, NOT
-// ExcludeAnimations) are exactly Tag::Animation ∩ Tag::Effect.
-//
-// RETAINED PUBLIC API: Tag::Border, Tag::Gap, Tag::LayoutEngine and
-// Tag::Overlay currently have no in-tree reader, and `typesWithTag()` has no
-// in-tree call site (tests included) — every consumer that could use them
-// happens to filter by slot instead. They stay for the same reason
-// PhosphorZones::LayoutAssignmentKey does (AssignmentEntry.h): this is an
-// installed LGPL library header whose point is third-party linkage, the tag
-// vocabulary is the documented classification of the action set, and removing
-// an exported constant or query is a source break for consumers we do not
-// control. Deliberately kept, not overlooked.
-namespace Tag {
-/// Actions consumed by the KWin effect's rule set (shader manager +
-/// border appearance + window stacking layer). ExcludeAnimations
-/// deliberately omits this tag.
-///
-/// This tag admits a rule into the effect's APPEARANCE rule set, whose
-/// evaluator honours `ExcludeAnimations` in its terminal-action scope and
-/// whose any-match gate force-animates the matched window. An effect-consumed
-/// action that is neither an appearance override nor something a user's "no
-/// animations" rule should cancel therefore belongs on @ref EffectVerdict, not
-/// here.
-inline constexpr QLatin1StringView Effect{"effect"};
-/// Effect-consumed one-shot verdicts that are NOT appearance overrides and
-/// must not be cancelled by ExcludeAnimations.
-///
-/// The actions carrying it (OpenFullscreen, ScrollFactor) are delivered to the
-/// compositor exactly like a @ref Effect action, but through a separate
-/// evaluator whose terminal-action scope admits only the blanket `Exclude`.
-/// Riding @ref Effect would put them behind the animation evaluator, where any
-/// matching `ExcludeAnimations` rule breaks the walk before their slots fill —
-/// so "no animations for this window" would silently cancel the scroll
-/// multiplier and the open-fullscreen verdict — and would additionally feed
-/// the animation set's "any match force-animates" opt-in gate with a rule that
-/// says nothing about animation.
-inline constexpr QLatin1StringView EffectVerdict{"effectVerdict"};
-inline constexpr QLatin1StringView Border{"border"};
-inline constexpr QLatin1StringView Animation{"animation"};
-inline constexpr QLatin1StringView LayoutEngine{"layoutEngine"};
-inline constexpr QLatin1StringView Gap{"gap"};
-/// Context-domain overlay-property overrides (overlay shader / style).
-/// Consumed daemon-side by the overlay service via
-/// `LayoutRegistry::resolveContextOverlay` — NOT by the KWin effect, so these
-/// actions deliberately omit `Tag::Effect`.
-inline constexpr QLatin1StringView Overlay{"overlay"};
-} // namespace Tag
+// ── Action tags ──────────────────────────────────────────────────────────
+// A tag is a plain string that the registrant of an action defines. Tags
+// classify actions into overlapping groups: consumers ask
+// `ActionRegistry::hasTag()` / `typesWithTag()` instead of keeping parallel
+// lists of type ids, and an EvaluatorScope selects the actions it resolves by
+// tag. This library defines no tag.
+
+/**
+ * @brief One evaluator of a consumer, described as data.
+ *
+ * A consumer runs a RuleEvaluator for each slice of the rule set that it
+ * resolves (for example one for placement, one for appearance). Each one
+ * honors some terminal action types (RuleEvaluator::setTerminalActionScope, RuleEvaluator::useEvaluatorScope)
+ * and resolves some of the other actions. A registered scope says both, so
+ * that `Rule::validationIssues()` can tell which co-located actions a terminal
+ * action cancels, without knowing any action type.
+ *
+ * The scope resolves an action when the action's type is registered, it is
+ * not terminal (or @ref resolvesTerminalActions is set), its domain is
+ * @ref domain (when set), it carries one of @ref includeTags (when not
+ * empty), and it carries none of @ref excludeTags.
+ */
+struct PHOSPHORRULES_EXPORT EvaluatorScope
+{
+    QString name; ///< unique id of the scope
+    QStringList terminalTypes{}; ///< the terminal action types this evaluator honors
+    std::optional<ActionDomain> domain{}; ///< resolves only actions of this domain; nullopt for any
+    QStringList includeTags{}; ///< when not empty, resolves only actions with one of these tags
+    QStringList excludeTags{}; ///< resolves no action with one of these tags
+    bool resolvesTerminalActions = false; ///< also resolves terminal actions outside terminalTypes
+};
 
 /**
  * @brief Static metadata describing one registered action type.
  *
  * Adding a future rule type is registering one of these — no new matcher, no
  * new file, no new UI page. The descriptor owns:
- *   - the `slotFor` resolver (a function so animation actions can scope their
- *     slot by an `event` param),
+ *   - the `slotFor` resolver (a function, so that an action can scope its
+ *     slot by one of its params),
  *   - a `validate` predicate run on load,
  *   - the set of param keys the action accepts (`allowedKeys`) — the strict
  *     loader rejects any action carrying a key not in this set,
- *   - whether the action is **terminal** (an Exclude-family action stops
- *     evaluation — see the four Exclude* action types),
+ *   - whether the action is **terminal** (an exclusion that stops
+ *     evaluation),
  *   - the structural `params` schema consumed by the editor UI,
  *   - the `userAuthorable` visibility flag used by the action-type picker
  *     to filter out actions that are registered for back-compat / loader
@@ -221,15 +184,14 @@ struct PHOSPHORRULES_EXPORT ActionDescriptor
     using SlotResolver = std::function<QString(const QJsonObject& params)>;
     using Validator = std::function<bool(const QJsonObject& params)>;
 
-    QString type; ///< the action type id
+    QString type{}; ///< the action type id
     /// Resolves the slot for a concrete action's params. Returning an empty
     /// string means the action contributes no slot (treated as invalid).
-    SlotResolver slotFor;
+    SlotResolver slotFor{};
     /// Returns true if @p params is a well-formed payload for this type.
-    Validator validate;
-    /// Terminal actions (the Exclude family: Exclude / ExcludePlacement /
-    /// ExcludeAnimations / ExcludeDecorations) stop evaluation once their
-    /// rule matches — within the evaluator's terminal-action scope, see
+    Validator validate{};
+    /// Terminal actions (exclusions) stop evaluation once their rule
+    /// matches, within the evaluator's terminal-action scope, see
     /// RuleEvaluator::setTerminalActionScope.
     bool terminal = false;
     /// The complete set of param keys this action type accepts. The strict
@@ -245,7 +207,7 @@ struct PHOSPHORRULES_EXPORT ActionDescriptor
     ActionDomain domain = ActionDomain::Window;
     /// Structural per-param schema consumed by the editor UI. Order is
     /// the order the editor renders the param widgets in. An action with
-    /// no params (e.g. `Float`, `Exclude`) leaves this empty.
+    /// no params leaves this empty.
     QList<ParamSchema> params{};
     /// True when the action should appear in the editor's "add rule"
     /// type picker. Set to false on actions that are registered for
@@ -260,28 +222,29 @@ struct PHOSPHORRULES_EXPORT ActionDescriptor
     /// today: the shipped picker sorts within a category alphabetically by
     /// label and no consumer reads this field.
     int displayOrder = 0;
-    /// Behavioural tags for consumer-side filtering. Values are from the
-    /// `Tag::` namespace constants. Use `ActionRegistry::hasTag()` /
-    /// `typesWithTag()` for queries.
+    /// Behavioral tags for consumer-side filtering, defined by the
+    /// registrant. Use `ActionRegistry::hasTag()` / `typesWithTag()` for
+    /// queries.
     QStringList tags{};
 };
 
 /**
  * @brief Process-wide registry of action descriptors.
  *
- * The built-in descriptors register on first access via `instance()`. The
- * registry is the single source of truth for an action's slot, validation,
- * and terminal flag — `RuleAction`, `RuleEvaluator`, and the loaders all
- * consult it.
+ * The registry starts empty: this library registers no action. The owner of
+ * a vocabulary registers its descriptors and evaluator scopes at the
+ * composition root of each process, before any rule loads. The registry is
+ * the single source of truth for an action's slot, validation, and terminal
+ * flag — `RuleAction`, `RuleEvaluator`, and the loaders all consult it.
  */
 class PHOSPHORRULES_EXPORT ActionRegistry
 {
 public:
-    /// The shared process-wide registry, pre-populated with the built-ins.
+    /// The shared process-wide registry. It is empty until a consumer
+    /// registers its vocabulary.
     static ActionRegistry& instance();
 
-    /// Register (or replace) a descriptor. Used by the built-ins and by
-    /// future-phase consumers that add new action types.
+    /// Register (or replace) a descriptor.
     void registerAction(const ActionDescriptor& descriptor);
 
     /// Remove a previously-registered descriptor. Returns true if @p type
@@ -302,7 +265,7 @@ public:
     /// type is unregistered or its descriptor rejects the params.
     QString slotFor(const RuleAction& action) const;
 
-    /// True if @p action is a terminal action (one of the Exclude family).
+    /// True if @p action is a terminal action.
     bool isTerminal(const RuleAction& action) const;
 
     /// True if @p action passes its descriptor's validation.
@@ -328,54 +291,36 @@ public:
     /// empty string when @p type declares no such param (including an
     /// unregistered type).
     ///
-    /// Lets a consumer ask a STRUCTURAL question about an action — "is this one
-    /// scoped to an animation event?" — without maintaining its own list of
-    /// type ids. A consumer that hardcodes such a list drifts silently the day
-    /// a fourth action of the same shape is registered; this reads the same
-    /// descriptor the editor renders from, so it cannot.
+    /// Lets a consumer ask a STRUCTURAL question about an action ("is this one
+    /// scoped to an event?") without maintaining its own list of type ids. A
+    /// consumer that hardcodes such a list drifts silently the day another
+    /// action of the same shape is registered; this reads the same descriptor
+    /// the editor renders from, so it cannot.
     ///
     /// The first match wins. No descriptor declares two params of one kind.
     QString paramKeyOfKind(const QString& type, QLatin1StringView kind) const;
 
+    /// Register (or replace) an evaluator scope, keyed by its name.
+    void registerEvaluatorScope(const EvaluatorScope& scope);
+
+    /// Remove the evaluator scope @p name. Returns true if it was present.
+    bool unregisterEvaluatorScope(const QString& name);
+
+    /// The evaluator scope @p name, or nullopt if none is registered.
+    std::optional<EvaluatorScope> evaluatorScope(const QString& name) const;
+
+    /// Every registered evaluator scope, sorted by name.
+    QList<EvaluatorScope> evaluatorScopes() const;
+
+    /// True if @p scope resolves @p action (see EvaluatorScope). False for an
+    /// unregistered type: no evaluator resolves an action it does not know.
+    bool scopeResolves(const EvaluatorScope& scope, const RuleAction& action) const;
+
 private:
-    ActionRegistry();
-    void registerBuiltins();
-    // registerBuiltins() is split across three TUs for file-size; these register
-    // the descriptor-table thirds in order (engine/window-management/
-    // animation/overlay, then per-window appearance/gap/autotile-param/
-    // scrolling-param, then the tab- and drop-indicator families). Defined in
-    // ruleaction_builtins_engine.cpp / ruleaction_builtins_appearance.cpp /
-    // ruleaction_builtins_indicators.cpp.
-    void registerBuiltinsEngine();
-    void registerBuiltinsAppearance();
-    void registerBuiltinsIndicators();
+    ActionRegistry() = default;
 
     QHash<QString, ActionDescriptor> m_descriptors;
+    QHash<QString, EvaluatorScope> m_scopes;
 };
-
-/// True when @p actions carry at least one `Tag::Effect` action that can
-/// actually take effect, delegating the event verdict to @p eventIsLive.
-///
-/// Splits one question in two so each half sits in the layer that can answer
-/// it. The action walk is rule semantics and lives here: which actions are
-/// appearance actions, which of those are scoped to an animation event, and
-/// which param carries it — all read from the descriptor rather than from a
-/// list of type ids that would drift the day a fourth event-scoped action is
-/// registered. Whether a given event path can be driven per window is animation
-/// taxonomy, which this library does not know, so the caller supplies it.
-///
-/// An action declaring no `animationEvent` param is not event-scoped at all (a
-/// border, an opacity, a layer) and is live without consulting @p eventIsLive.
-/// A null @p eventIsLive treats every event-scoped action as live, which is the
-/// pre-narrowing behaviour.
-///
-/// The KWin window filter uses this to stop force-animating a window past the
-/// user's own size and exclusion settings on behalf of a rule that could not
-/// have changed anything.
-/// Takes the action list rather than a Rule: this header defines RuleAction and
-/// is included BY Rule.h, so the higher-level type is not visible here, and the
-/// walk needs nothing else from a rule anyway.
-PHOSPHORRULES_EXPORT bool ruleHasLiveEffectAction(const QList<RuleAction>& actions,
-                                                  const std::function<bool(const QString& event)>& eventIsLive);
 
 } // namespace PhosphorRules

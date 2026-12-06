@@ -26,8 +26,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
   `PointerUniformExtension` writes them to `uPointerFlags.z` and `.w`, which were reserved. A pack that adds the seed
   to its hash shows a new pattern for each click, also at the same pixel. `PointerHistory::setSeedGenerator()` gives
   a host that renders references the same seeds on each run.
+- phosphor-rules: `EvaluatorScope` describes one evaluator of a consumer as data: the terminal types that it honours
+  and the actions that it resolves, by domain and by tag. `ActionRegistry::registerEvaluatorScope()`,
+  `evaluatorScope()`, `evaluatorScopes()` and `scopeResolves()` hold and read the scopes, and
+  `RuleEvaluator::useEvaluatorScope()` takes a scope.
 
 ### Changed
+
+- phosphor-rules (0.2.0): the library ships no action vocabulary. `ActionRegistry::instance()` starts empty, and the
+  library or app that owns an action registers its descriptor at the composition root of each process. The action
+  vocabulary moved to `phosphor-engine-rules` in phosphor-engine-libs, with the same wire strings.
+- phosphor-rules: `Rule::fromJson()` keeps an action of an unregistered type as it is, with a warning, and
+  `Rule::toJson()` writes it back unchanged. No evaluator resolves it. Before, the loader dropped it, so a process
+  that registered only part of the vocabulary deleted the rest from `rules.json` at its next save.
+- phosphor-rules: `Rule::validationIssues()` finds a terminal action that cancels a co-located action from the
+  registered evaluator scopes, not from a list of action types.
 
 - phosphor-shaders: `drawLegSeed()` moves from phosphor-animation to `<PhosphorShaders/BaseUniforms.h>`, beside
   `clampLegSeed()` and the `iLegSeed` member that it fills. A host that does not link phosphor-animation can now
@@ -41,6 +54,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Removed
 
+- phosphor-rules: `ActionTypes.h`, `ActionParams.h`, `ActionSlots.h`, `ContextRuleBridge.h`, `ExclusionRules.h`, the
+  `Tag` constants and `ruleHasLiveEffectAction()` are removed. They are in `phosphor-engine-rules` in
+  phosphor-engine-libs now.
 - phosphor-compositor: `BorderState` and the `TilingStateHelpers` functions over it (`isTiledWindow`,
   `screenForTiledWindow`, `addTiledOnScreen`, `removeTiledOnScreen`, `removeFromOtherScreens`, `removeFromAllScreens`
   and `tiledOnScreen`) are removed. `cleanupClosedWindowState()` takes no `BorderState`. A plugin keeps the record of

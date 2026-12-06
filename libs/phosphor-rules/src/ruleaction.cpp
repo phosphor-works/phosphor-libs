@@ -101,11 +101,6 @@ ActionRegistry& ActionRegistry::instance()
     return registry;
 }
 
-ActionRegistry::ActionRegistry()
-{
-    registerBuiltins();
-}
-
 void ActionRegistry::registerAction(const ActionDescriptor& descriptor)
 {
     m_descriptors.insert(descriptor.type, descriptor);
@@ -217,34 +212,55 @@ QString ActionRegistry::paramKeyOfKind(const QString& type, QLatin1StringView ki
     return {};
 }
 
-void ActionRegistry::registerBuiltins()
+void ActionRegistry::registerEvaluatorScope(const EvaluatorScope& scope)
 {
-    // Split across three TUs for file-size; the registration order (engine
-    // half, then appearance half, then the indicator families) is load-bearing
-    // for the descriptors' displayOrder / category grouping, so the call order
-    // here is fixed.
-    registerBuiltinsEngine();
-    registerBuiltinsAppearance();
-    registerBuiltinsIndicators();
+    m_scopes.insert(scope.name, scope);
 }
 
-bool ruleHasLiveEffectAction(const QList<RuleAction>& actions,
-                             const std::function<bool(const QString& event)>& eventIsLive)
+bool ActionRegistry::unregisterEvaluatorScope(const QString& name)
 {
-    const ActionRegistry& registry = ActionRegistry::instance();
-    for (const RuleAction& action : actions) {
-        if (!registry.hasTag(action.type, Tag::Effect)) {
-            continue;
-        }
-        const QString eventKey = registry.paramKeyOfKind(action.type, ParamKind::AnimationEvent);
-        if (eventKey.isEmpty() || !eventIsLive) {
-            return true;
-        }
-        if (eventIsLive(action.params.value(eventKey).toString())) {
-            return true;
-        }
+    return m_scopes.remove(name) > 0;
+}
+
+std::optional<EvaluatorScope> ActionRegistry::evaluatorScope(const QString& name) const
+{
+    const auto it = m_scopes.constFind(name);
+    if (it == m_scopes.constEnd()) {
+        return std::nullopt;
     }
-    return false;
+    return *it;
+}
+
+QList<EvaluatorScope> ActionRegistry::evaluatorScopes() const
+{
+    QList<EvaluatorScope> scopes = m_scopes.values();
+    std::sort(scopes.begin(), scopes.end(), [](const EvaluatorScope& a, const EvaluatorScope& b) {
+        return a.name < b.name;
+    });
+    return scopes;
+}
+
+bool ActionRegistry::scopeResolves(const EvaluatorScope& scope, const RuleAction& action) const
+{
+    const auto it = m_descriptors.constFind(action.type);
+    if (it == m_descriptors.constEnd()) {
+        return false;
+    }
+    if (it->terminal && !scope.resolvesTerminalActions) {
+        return false;
+    }
+    if (scope.domain && it->domain != *scope.domain) {
+        return false;
+    }
+    const auto hasAny = [&it](const QStringList& tags) {
+        return std::any_of(tags.cbegin(), tags.cend(), [&it](const QString& tag) {
+            return it->tags.contains(tag);
+        });
+    };
+    if (!scope.includeTags.isEmpty() && !hasAny(scope.includeTags)) {
+        return false;
+    }
+    return !hasAny(scope.excludeTags);
 }
 
 } // namespace PhosphorRules
