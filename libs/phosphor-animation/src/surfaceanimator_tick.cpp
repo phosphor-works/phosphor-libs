@@ -6,8 +6,6 @@
 #include <PhosphorAnimation/AnimationLimits.h>
 #include <PhosphorRendering/ShaderEffect.h>
 
-#include <private/qquickhoverhandler_p.h>
-
 #include <vector>
 
 namespace PhosphorAnimationLayer {
@@ -120,7 +118,7 @@ void SurfaceAnimator::Private::tickAll()
 /// setter early-returns on unchanged input.
 ///
 /// Note: `iMouse` is NOT pumped here — it's auto-driven by the
-/// per-shader-item `QQuickHoverHandler` installed in
+/// per-shader-item `HoverHandler` installed in
 /// `attachShaderToAnchor`, mirroring the overlay path's QML-side
 /// `MouseArea`/`HoverHandler` wiring exactly.
 void SurfaceAnimator::Private::pushDynamicShaderUniforms(Track& track, qreal deltaSecs)
@@ -148,8 +146,8 @@ void SurfaceAnimator::Private::pushDynamicShaderUniforms(Track& track, qreal del
 /// QQuickShaderEffect is the same instance.
 ///
 /// `iMouse` is seeded by querying the persistent
-/// `QQuickHoverHandler` installed by `attachShaderToAnchor`. On
-/// fresh attach the handler reports `isHovered()` false until Qt
+/// `HoverHandler` installed by `attachShaderToAnchor`. On
+/// fresh attach the handler reports `hovered` false until Qt
 /// delivers the first hover event, so the seed lands `(-1, -1)` —
 /// matching the GLSL contract's off-region sentinel. On reuse the
 /// handler reflects the live cursor state at wake time, which
@@ -165,18 +163,7 @@ void SurfaceAnimator::Private::seedShaderUniformsAtAttach(Track& track)
     if (!m_audioSpectrum.isEmpty()) {
         track.shaderItem->setAudioSpectrum(m_audioSpectrum);
     }
-    // FindDirectChildrenOnly: the hover handler is parented
-    // directly to the shaderItem in attachShaderToAnchor; a
-    // recursive search could pick up an unrelated handler from a
-    // QQuickItem subtree (e.g. a future scene-graph internal that
-    // installs its own handler) and seed iMouse from the wrong
-    // source.
-    QQuickHoverHandler* hover = track.shaderItem->findChild<QQuickHoverHandler*>(QString{}, Qt::FindDirectChildrenOnly);
-    if (hover && hover->isHovered()) {
-        track.shaderItem->setIMouse(hover->point().position());
-    } else {
-        track.shaderItem->setIMouse(QPointF(-1.0, -1.0));
-    }
+    track.shaderItem->setIMouse(detail::hoverTrackerPosition(track.shaderItem.data()));
 }
 
 /// Ensure the driver timer is running. Idempotent.

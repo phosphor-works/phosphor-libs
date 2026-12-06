@@ -196,3 +196,6 @@ endfunction()
 
 pal_add_test(pal_test_surface_animator test_surface_animator.cpp)
 pal_add_test(pal_test_surface_animator_reentrancy test_surface_animator_reentrancy.cpp)
+target_link_libraries(pal_test_surface_animator_reentrancy PRIVATE Qt6::Qml)
+pal_add_test(pal_test_surface_animator_capture test_surface_animator_capture.cpp)
+target_link_libraries(pal_test_surface_animator_capture PRIVATE Qt6::Qml PhosphorRendering::PhosphorRendering)

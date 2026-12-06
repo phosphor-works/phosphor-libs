@@ -15,6 +15,8 @@
 
 #include <QDir>
 #include <QFile>
+#include <QQmlComponent>
+#include <QQmlEngine>
 #include <QTemporaryDir>
 
 class TestSurfaceAnimatorReentrancy : public QObject
@@ -251,10 +253,16 @@ private Q_SLOTS:
         QVERIFY(target);
 
         // An explicit anchor and a visible decorator beside it, which the
-        // shader leg hides and its cancel restores.
-        auto* anchor = new QQuickItem(target);
-        anchor->setSize(QSizeF(100, 50));
-        anchor->setProperty("shaderAnchor", true);
+        // shader leg hides and its cancel restores. The anchor comes from QML,
+        // as every consumer's does, so the leg also makes its capture.
+        QQmlEngine engine;
+        QQmlComponent anchorComponent(&engine);
+        anchorComponent.setData("import QtQuick\nItem { property bool shaderAnchor: true; width: 100; height: 50 }",
+                                QUrl());
+        auto* anchor = qobject_cast<QQuickItem*>(anchorComponent.create());
+        QVERIFY2(anchor, qPrintable(anchorComponent.errorString()));
+        anchor->setParent(target);
+        anchor->setParentItem(target);
         auto* decorator = new QQuickItem(target);
         decorator->setSize(QSizeF(100, 50));
         QVERIFY(decorator->isVisible());

@@ -58,8 +58,14 @@ find_package(Qt6 ${PHOSPHORANIMATION_QT_MIN} REQUIRED COMPONENTS Core Gui Quick 
 
 # PhosphorMotionAnimation inherits QQuickPropertyAnimation which lives
 # in a private Qt Quick header (<QtQuick/private/qquickanimation_p.h>).
+# It is the only Qt Quick private use: the SurfaceAnimator makes its
+# ShaderEffectSource and HoverHandler from QML (surfaceanimator_quick.cpp).
 if(NOT TARGET Qt6::QuickPrivate)
     find_package(Qt6QuickPrivate CONFIG REQUIRED)
+endif()
+# contract_pins.cpp includes <rhi/qrhi.h> through ShaderNodeRhi.h.
+if(NOT TARGET Qt6::GuiPrivate)
+    find_package(Qt6GuiPrivate CONFIG REQUIRED)
 endif()
 
 # phosphor-fsloader -- filesystem-backed loader scaffolding.
@@ -201,6 +207,7 @@ set(phosphoranimation_SRCS
     src/surfaceanimator_shaderattach.cpp
     src/surfaceanimator_tracks.cpp
     src/surfaceanimator_tick.cpp
+    src/surfaceanimator_quick.cpp
 )
 
 # ===============================================================================
@@ -283,8 +290,11 @@ target_compile_definitions(PhosphorAnimation PRIVATE
 
 target_compile_features(PhosphorAnimation PUBLIC cxx_std_20)
 
-# Qt6::QuickPrivate is PUBLIC because PhosphorMotionAnimation.h includes
-# <QtQuick/private/qquickanimation_p.h>.
+# Qt6::QuickPrivate is PUBLIC because PhosphorMotionAnimation.h, an installed
+# header, includes <QtQuick/private/qquickanimation_p.h>: QML's Behavior takes
+# only a QQuickAbstractAnimation subclass, and Qt has no public one to derive.
+# Qt6::GuiPrivate is PRIVATE: contract_pins.cpp includes ShaderNodeRhi.h, which
+# includes <rhi/qrhi.h>, and Qt ships the rhi/ headers only as private headers.
 target_link_libraries(PhosphorAnimation
     PUBLIC
         Qt6::Core
@@ -297,6 +307,8 @@ target_link_libraries(PhosphorAnimation
         PhosphorShaders::PhosphorShaders
         PhosphorLayer::PhosphorLayer
         PhosphorRendering::PhosphorRendering
+    PRIVATE
+        Qt6::GuiPrivate
 )
 
 # Gate QtQuickClock behind the opt-in flag.
@@ -359,7 +371,6 @@ target_link_libraries(PhosphorAnimationQml
         Qt6::Core
         Qt6::Gui
         Qt6::Quick
-        Qt6::QuickPrivate
         Qt6::Qml
 )
 
@@ -409,7 +420,6 @@ if(PHOSPHOR_ANIMATION_QML_INSTALL)
             Qt6::Core
             Qt6::Gui
             Qt6::Quick
-            Qt6::QuickPrivate
             Qt6::Qml
     )
 
