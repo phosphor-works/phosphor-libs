@@ -3,10 +3,13 @@
 #
 # PhosphorPackages: the package installer of an app. Manifests, version
 # ranges, the SHA-256 tree hash, the lock file and the store of installed
-# packages. The app passes its name, its script API version, its permission
-# names and its directories (AppProfile): the library names no app.
+# packages, and the fetchers of Git sources (the git program) and archives
+# (libarchive). The app passes its name, its
+# script API version, its permission names and its directories
+# (AppProfile): the library names no app.
 
-cmake_minimum_required(VERSION 3.16)
+# 3.17: the LibArchive::LibArchive target of FindLibArchive.
+cmake_minimum_required(VERSION 3.17)
 
 set(PHOSPHORPACKAGES_VERSION "0.1.0")
 
@@ -24,7 +27,10 @@ endif()
 
 include(GenerateExportHeader)
 
-find_package(Qt6 ${PHOSPHORPACKAGES_QT_MIN} REQUIRED COMPONENTS Core)
+find_package(Qt6 ${PHOSPHORPACKAGES_QT_MIN} REQUIRED COMPONENTS Core Network)
+# Unpacks the archives of packages, with the built-in filters of libarchive
+# and no outside program.
+find_package(LibArchive 3.6 REQUIRED)
 
 if(NOT COMMAND phosphor_install_targets)
     include("${CMAKE_CURRENT_LIST_DIR}/../../cmake/PhosphorSuite.cmake")
@@ -32,8 +38,10 @@ endif()
 
 set(phosphorpackages_public_HDRS
     include/PhosphorPackages/AppProfile.h
+    include/PhosphorPackages/Fetch.h
     include/PhosphorPackages/LockFile.h
     include/PhosphorPackages/Manifest.h
+    include/PhosphorPackages/Source.h
     include/PhosphorPackages/Store.h
     include/PhosphorPackages/TreeHash.h
     include/PhosphorPackages/Version.h
@@ -41,8 +49,12 @@ set(phosphorpackages_public_HDRS
 
 set(phosphorpackages_SRCS
     src/appprofile.cpp
+    src/archivefetcher.cpp
+    src/gitfetcher.cpp
     src/lockfile.cpp
     src/manifest.cpp
+    src/source.cpp
+    src/staging.cpp
     src/store.cpp
     src/treehash.cpp
     src/version.cpp
@@ -85,6 +97,9 @@ target_compile_features(PhosphorPackages PUBLIC cxx_std_20)
 target_link_libraries(PhosphorPackages
     PUBLIC
         Qt6::Core
+    PRIVATE
+        Qt6::Network
+        LibArchive::LibArchive
 )
 
 set_target_properties(PhosphorPackages PROPERTIES

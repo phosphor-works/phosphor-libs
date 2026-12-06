@@ -105,6 +105,8 @@ build on it. The placement engines are not here. They are in phosphor-engine-lib
   `_notice`, `_app_data`), never a bare `install()`, or the embedded install misses or leaks a file. A plugin, notice
   or data file goes with the libraries of the directory that registers it.
 - `PHOSPHOR_LIBS_QT=OFF` builds only the libraries without Qt (`phosphor-channel`), for a program with no Qt.
+- `PHOSPHOR_LIBS_PACKAGES` builds `phosphor-packages`. It is `ON` at the top level and `OFF` as a subproject, so an app
+  that installs no packages needs no libarchive.
 - `PHOSPHOR_ANIMATION_QUICK` is forced `ON`, because the `org.phosphor.animation` plugin needs `QtQuickClock`.
 - The tests build only in this repository's own build (`PHOSPHOR_LIBS_TESTS`), never in an app or the workspace
   superbuild. Each library gates its `tests/` on that switch or on being configured on its own. A new library uses the

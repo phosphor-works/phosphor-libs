@@ -25,3 +25,5 @@ kglobalaccel
 kirigami
 # The offscreen and Wayland tests' runtime.
 mesa
+# phosphor-packages unpacks the archives of packages with libarchive.
+libarchive

@@ -222,7 +222,17 @@ add_subdirectory(libs/phosphor-shortcuts)   # global shortcut backends + domain-
 add_subdirectory(libs/phosphor-ipc)         # JSON-over-Unix-socket IpcRouter and IpcClient, IpcTarget QML type
 add_subdirectory(libs/phosphor-mcp)         # Model Context Protocol server over stdio (tools, its own JSON Schema 2020-12 argument checks) - Core-only
 add_subdirectory(libs/phosphor-mcp-ipc)     # MCP server for the calls of a phosphor-ipc socket that a manifest lists (library and the phosphor-mcp-ipc program). After phosphor-ipc and phosphor-mcp.
-add_subdirectory(libs/phosphor-packages)    # package installer: manifests, version ranges, tree hash, lock file, store - Core-only
+# The package installer needs libarchive. An app that installs packages turns
+# it on before it adds the tree, so the other apps need no libarchive.
+if(PHOSPHOR_LIBS_TOP_LEVEL)
+    set(_phosphor_packages_default ON)
+else()
+    set(_phosphor_packages_default OFF)
+endif()
+option(PHOSPHOR_LIBS_PACKAGES "Build phosphor-packages, the package installer (needs libarchive)" ${_phosphor_packages_default})
+if(PHOSPHOR_LIBS_PACKAGES)
+    add_subdirectory(libs/phosphor-packages)    # package installer of an app - Core, Network, libarchive
+endif()
 # The org.phosphor.animation QML module is built with the rest of this tree,
 # and its plugin's QtQuickClockManager constructs QtQuickClock directly.
 # QtQuickClock is gated behind PHOSPHOR_ANIMATION_QUICK in phosphor-animation's

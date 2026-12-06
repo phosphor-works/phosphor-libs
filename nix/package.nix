@@ -19,6 +19,8 @@
   wayland-scanner,
   vulkan-headers,
   dbus,
+  libarchive,
+  git,
   src,
   version,
   withTests ? true,
@@ -99,11 +101,17 @@ stdenv.mkDerivation {
     # tests.
     kdePackages.kglobalaccel
     kdePackages.kirigami
+    # phosphor-packages unpacks the archives of packages with it.
+    libarchive
   ];
 
   # dbus-run-session gives each test a private session bus
   # (cmake/PhosphorTestIsolation.cmake).
-  nativeCheckInputs = [ dbus ];
+  # git: phosphor-packages' tests fetch from Git repositories that they make.
+  nativeCheckInputs = [
+    dbus
+    git
+  ];
 
   cmakeFlags = [
     "-DCMAKE_BUILD_TYPE=Release"
