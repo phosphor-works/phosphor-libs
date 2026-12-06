@@ -59,6 +59,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
   HoverHandler that gives `iMouse`, from QML in the engine of the anchor. They are no longer made through the private
   Qt Quick classes. A shader leg on an anchor that no QML engine owns runs without capture and hover, and logs a
   warning.
+- phosphor-wayland: `BackgroundEffect` finds the Wayland integration without the private `QGuiApplicationPrivate`.
 - phosphor-shaders, phosphor-animation, phosphor-pointer, phosphor-surface: the shader contract uses generic names,
   with no prefix of an app. The generated `main()` writes through `PHOSPHOR_FINALIZE_COLOR`.
   `kwinTopDownTexcoordsDefine()` defines `PHOSPHOR_OFFSCREEN_TEXCOORDS_TOP_DOWN`, and the compositor vertex stages test

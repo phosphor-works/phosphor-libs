@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstdint>
+// Private Qt Wayland: Qt has no public API for a shell surface.
 #include <QtWaylandClient/private/qwaylandshellsurface_p.h>
 #include "wlr_layer_shell_protocol.h"
 

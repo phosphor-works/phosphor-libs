@@ -8,6 +8,7 @@
 
 #include <QLoggingCategory>
 
+// Private Qt Wayland: no public API gives Qt's QWaylandDisplay and its request flush.
 #include <QtWaylandClient/private/qwaylanddisplay_p.h>
 
 Q_LOGGING_CATEGORY(lcSessionLock, "phosphorwayland.sessionlock")

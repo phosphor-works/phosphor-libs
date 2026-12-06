@@ -12,6 +12,7 @@
 #include <QScreen>
 #include <QWindow>
 
+// Private Qt Wayland: no public API gives the wl_output of a QScreen, the wl_surface of a QWindow or Qt's seats.
 #include <QtWaylandClient/private/qwaylanddisplay_p.h>
 #include <QtWaylandClient/private/qwaylandinputdevice_p.h>
 #include <QtWaylandClient/private/qwaylandscreen_p.h>

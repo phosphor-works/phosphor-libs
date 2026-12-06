@@ -316,6 +316,9 @@ target_link_libraries(PhosphorWayland
         Qt6::Core
         Qt6::Gui
     PRIVATE
+        # The layer-shell QPA plugin: Qt has no public API for a shell
+        # integration, and its shell surfaces send expose events through
+        # <qpa/qwindowsysteminterface.h>.
         Qt6::GuiPrivate
         Qt6::WaylandClientPrivate
         Wayland::Client

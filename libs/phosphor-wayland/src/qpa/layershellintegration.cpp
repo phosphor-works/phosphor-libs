@@ -13,6 +13,7 @@
 #include <cstring>
 #include <utility>
 #include <QLoggingCategory>
+// Private Qt Wayland: Qt has no public API for a shell integration.
 #include <QtWaylandClient/private/qwaylanddisplay_p.h>
 #include <QtWaylandClient/private/qwaylandwindow_p.h>
 #include <QtWaylandClient/private/qwaylandshellintegrationfactory_p.h>

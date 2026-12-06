@@ -6,6 +6,7 @@
 #include "qpa/idle_notify_protocol.h"
 
 #include <QLoggingCategory>
+// Private Qt Wayland: no public API gives Qt's QWaylandDisplay and its seats.
 #include <QtWaylandClient/private/qwaylanddisplay_p.h>
 #include <QtWaylandClient/private/qwaylandinputdevice_p.h>
 

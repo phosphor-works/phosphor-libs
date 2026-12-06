@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
 #include "layershellintegration.h"
+// Private Qt Wayland: Qt has no public API for a shell integration plugin.
 #include <QtWaylandClient/private/qwaylandshellintegrationplugin_p.h>
 
 class PhosphorWaylandPlugin : public QtWaylandClient::QWaylandShellIntegrationPlugin

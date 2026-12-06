@@ -8,6 +8,7 @@
 #include <QLoggingCategory>
 #include <QPointer>
 #include <QWindow>
+// Private Qt Wayland: no public API gives the wl_surface of a QWindow.
 #include <QtWaylandClient/private/qwaylandwindow_p.h>
 
 Q_LOGGING_CATEGORY(lcIdleInhibitor, "phosphorwayland.idleinhibitor")
