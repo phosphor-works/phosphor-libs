@@ -890,26 +890,34 @@ QString AnimationShaderRegistry::animationEntryPrologue()
 
 QList<PhosphorShaders::EntryCandidate> AnimationShaderRegistry::animationEntryCandidates()
 {
-    // Both generated mains route the final colour through PZ_FINALIZE_COLOR
+    // Both generated mains route the final color through PHOSPHOR_FINALIZE_COLOR
     // (declared with an identity default in animation_uniforms.glsl, which the
-    // prologue includes). The kwin-effect window-animation path overrides it
-    // with the sRGB → output-colorspace conversion HDR needs; every other
+    // prologue includes). The guarded alias before main() maps it to the old
+    // name, which packs of an earlier contract still declare. The kwin-effect
+    // window-animation path overrides it with the sRGB → output-colorspace
+    // conversion HDR needs; every other
     // consumer compiles the identity form. See the hook's doc block in
     // animation_uniforms.glsl.
     //
     // Symmetric: one function, `t` is raw iTime (the runtime still flips it on
     // reverse legs, so the shader auto-mirrors with no direction code).
     static const QString transitionMain = QStringLiteral(
+        "#ifndef PHOSPHOR_FINALIZE_COLOR\n"
+        "#define PHOSPHOR_FINALIZE_COLOR(c) PZ_FINALIZE_COLOR(c)\n"
+        "#endif\n"
         "void main() {\n"
-        "    fragColor = PZ_FINALIZE_COLOR(pTransition(vTexCoord, iTime));\n"
+        "    fragColor = PHOSPHOR_FINALIZE_COLOR(pTransition(vTexCoord, iTime));\n"
         "}\n");
     // Asymmetric: the harness un-flips iTime (legProgress → forward 0→1) and
     // dispatches by direction, so the author never touches iIsReversed/iTime
     // and the `== 1` footgun is gone.
     static const QString inOutMain = QStringLiteral(
+        "#ifndef PHOSPHOR_FINALIZE_COLOR\n"
+        "#define PHOSPHOR_FINALIZE_COLOR(c) PZ_FINALIZE_COLOR(c)\n"
+        "#endif\n"
         "void main() {\n"
         "    float p_t = legProgress();\n"
-        "    fragColor = PZ_FINALIZE_COLOR(p_reversed ? pOut(vTexCoord, p_t) : pIn(vTexCoord, p_t));\n"
+        "    fragColor = PHOSPHOR_FINALIZE_COLOR(p_reversed ? pOut(vTexCoord, p_t) : pIn(vTexCoord, p_t));\n"
         "}\n");
 
     PhosphorShaders::EntryCandidate transition;
@@ -940,7 +948,7 @@ QString AnimationShaderRegistry::compositorVertexSource()
         "uniform mat4 modelViewProjectionMatrix;\n"
         "\n"
         "void main() {\n"
-        "#ifdef PZ_KWIN_OFFSCREEN_TEXCOORDS_TOP_DOWN\n"
+        "#ifdef PHOSPHOR_OFFSCREEN_TEXCOORDS_TOP_DOWN\n"
         "    vTexCoord = texCoord;\n"
         "#else\n"
         "    vTexCoord = vec2(texCoord.x, 1.0 - texCoord.y);\n"

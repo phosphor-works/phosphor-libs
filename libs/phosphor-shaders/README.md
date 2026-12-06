@@ -43,7 +43,7 @@ These consumers use the library:
 | `PhosphorShaders::lineDirective`          | A `#line` re-anchor that numbers correctly under GLSL before 330 and from 330 |
 | `PhosphorShaders::kwinCompositorSource`   | A pack stage as the KWin effect compiles it: with the compositor define block spliced in and the varying locations removed |
 | `PhosphorShaders::kwinDefineBlock`        | The `PHOSPHOR_KWIN` define block, with its guard for desktop-only extensions |
-| `PhosphorShaders::kwinTopDownTexcoordsDefine` | The define that the per-window path of KWin 6.8 adds for its top-down offscreen texcoords |
+| `PhosphorShaders::kwinTopDownTexcoordsDefine` | The `PHOSPHOR_OFFSCREEN_TEXCOORDS_TOP_DOWN` define that the per-window path of KWin 6.8 adds for its top-down offscreen texcoords |
 | `PhosphorShaders::ShaderStage` / `stripVaryingLocations` | Removes `layout(location)` from the varyings of a stage, because the GLSL ES 300 compile of KWin rejects it on Mesa |
 | `PhosphorShaders::kwinGlesDialect` / `kwinDesktopDialect` | The top-level rewrite of KWin itself on a GLES and on a desktop context, for offline gates |
 | `PhosphorShaders::BaseUniformProfile`     | Says which base-UBO regions a consumer uploads |

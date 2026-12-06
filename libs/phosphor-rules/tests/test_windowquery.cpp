@@ -180,7 +180,7 @@ private Q_SLOTS:
         QVERIFY(!q.hasWindow());
     }
 
-    void testValueForField_pzStateFields()
+    void testValueForField_windowStateFields()
     {
         WindowQuery q;
         // Absent by default — inert during windowless context resolution.
