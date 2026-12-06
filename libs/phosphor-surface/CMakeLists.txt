@@ -106,7 +106,7 @@ set(phosphorsurface_public_HDRS
     include/PhosphorSurface/SurfaceShaderRegistry.h
     include/PhosphorSurface/DecorationProfile.h
     include/PhosphorSurface/DecorationProfileTree.h
-    include/PhosphorSurface/DecorationSupportedPaths.h
+    include/PhosphorSurface/DecorationSurfaceRegistry.h
     include/PhosphorSurface/SurfacePackLocation.h
     include/PhosphorSurface/SurfaceThemeResolve.h
     include/PhosphorSurface/SurfaceWindowStateResolve.h
@@ -125,6 +125,7 @@ set(phosphorsurface_SRCS
     src/surfacepacklocation.cpp
     src/decorationprofile.cpp
     src/decorationprofiletree.cpp
+    src/decorationsurfaceregistry.cpp
     src/surface_contract_pins.cpp
     src/surfacethemeresolve.cpp
     src/surfacewindowstateresolve.cpp

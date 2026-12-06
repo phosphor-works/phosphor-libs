@@ -50,6 +50,8 @@ phosphorsurface_add_test(test_decorationprofiletree)
 # The preset half of the same type, split out when the file above reached the size
 # ceiling: per-pack preset references and the withPresetsResolved flatten.
 phosphorsurface_add_test(test_decorationprofiletree_presets)
+# The surface table: what the library holds itself, and how a host registers.
+phosphorsurface_add_test(test_decorationsurfaceregistry)
 phosphorsurface_add_test(test_surfaceshaderregistry)
 phosphorsurface_add_test(test_surfacechaincompose)
 

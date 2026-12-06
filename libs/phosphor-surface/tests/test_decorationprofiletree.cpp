@@ -3,7 +3,7 @@
 
 #include <PhosphorSurface/DecorationProfile.h>
 #include <PhosphorSurface/DecorationProfileTree.h>
-#include <PhosphorSurface/DecorationSupportedPaths.h>
+#include <PhosphorSurface/DecorationSurfaceRegistry.h>
 
 #include <QJsonArray>
 #include <QJsonObject>
@@ -30,6 +30,19 @@ DecorationProfile makeProfile(const QStringList& chain, double borderWidth, cons
     return p;
 }
 
+/// The table of example surfaces that the tests resolve against: a family
+/// that inherits the baseline (`window`), a single surface (`osd`), a
+/// family of popups, and two leaves under the built-in `shell` root.
+QList<DecorationSurface> exampleSurfaces()
+{
+    QList<DecorationSurface> rows;
+    for (const char* path : {"window.tiled", "window.snapped", "window.floating", "osd", "popup.snapAssist",
+                             "popup.layoutPicker", "shell.panel", "shell.appletPopup"}) {
+        rows.append(DecorationSurface{QString::fromLatin1(path)});
+    }
+    return rows;
+}
+
 } // namespace
 
 class TestDecorationProfileTree : public QObject
@@ -37,23 +50,24 @@ class TestDecorationProfileTree : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+    void initTestCase()
+    {
+        // The library holds no surface of an app, so the test registers its own
+        // table, as a host does at startup. Only `shell` and `pointer` are built in.
+        registerDecorationSurfaces(exampleSurfaces());
+    }
+
     // ── Supported surfaces ───────────────────────────────────────────────
 
     void shell_surfaces_are_decorable_and_inherit_from_their_root()
     {
-        // The shell.* family names foreign plasma-shell surfaces. Both the
-        // leaf and its ancestor must be decorable, or a stored override at
-        // either would be silently dropped on load by fromJson's
-        // decorationSurfaceSupported() guard.
+        // A registered leaf under the built-in `shell` root and the root itself
+        // are both decorable, or a stored override at either would be dropped on
+        // load by the decorationSurfaceSupported() guard of fromJson.
         QVERIFY(decorationSurfaceSupported(QStringLiteral("shell.panel")));
         QVERIFY(decorationSurfaceSupported(QStringLiteral("shell.appletPopup")));
         QVERIFY(decorationSurfaceSupported(QStringLiteral("shell")));
-        QVERIFY(decorationLeafSurfacePaths().contains(QStringLiteral("shell.panel")));
-        QVERIFY(decorationLeafSurfacePaths().contains(QStringLiteral("shell.appletPopup")));
-        // The family is closed to exactly what the effect can classify —
-        // "shell" alone is an ancestor, never a surface the effect resolves,
-        // and a kind with no ShellSurfaceKind arm is not decorable.
-        QVERIFY(!decorationLeafSurfacePaths().contains(QStringLiteral("shell")));
+        // The family is closed to the registered leaves when no row opens it.
         QVERIFY(!decorationSurfaceSupported(QStringLiteral("shell.menu")));
 
         // A chain set on the root reaches the leaf through the ancestor walk,
@@ -172,34 +186,6 @@ private Q_SLOTS:
         const DecorationProfileTree merged = user.withSeedDefaults(seeds);
         QCOMPARE(merged.resolve(QStringLiteral("shell.panel")).chain, QStringList{QStringLiteral("glow")});
         QVERIFY(!merged.hasOverride(QStringLiteral("shell.panel")));
-    }
-
-    void supported_paths_list_carries_the_shell_family()
-    {
-        // The exported list function, as opposed to the membership set — a
-        // regression here silently drops the whole family from every consumer
-        // built on the set.
-        const QStringList supported = decorationSupportedSurfacePaths();
-        QVERIFY(supported.contains(QStringLiteral("shell")));
-        QVERIFY(supported.contains(decorationShellPanelPath()));
-        QVERIFY(supported.contains(decorationShellAppletPopupPath()));
-        // The named accessors and the leaf list must agree — the effect's
-        // resolveSurfacePathFor emits the accessors' spellings, and a drifted
-        // leaf list would strand those paths outside the taxonomy.
-        QVERIFY(decorationLeafSurfacePaths().contains(decorationShellPanelPath()));
-        QVERIFY(decorationLeafSurfacePaths().contains(decorationShellAppletPopupPath()));
-        QCOMPARE(decorationShellRootPath(), QStringLiteral("shell"));
-        // The Phosphor shell's own family sits under the same root, so it is
-        // baseline-isolated with the plasmashell leaves and every leaf is a
-        // supported path with `shell.phosphor` as its ancestor.
-        QVERIFY(supported.contains(decorationShellPhosphorRootPath()));
-        const QStringList phosphorLeaves = decorationShellPhosphorLeafPaths();
-        QCOMPARE(phosphorLeaves.size(), 6);
-        for (const QString& leaf : phosphorLeaves) {
-            QVERIFY2(decorationLeafSurfacePaths().contains(leaf), qPrintable(leaf));
-            QVERIFY2(decorationPathIsBaselineIsolated(leaf), qPrintable(leaf));
-            QCOMPARE(decorationParentPath(leaf), decorationShellPhosphorRootPath());
-        }
     }
 
     void resolve_outside_the_taxonomy_differs_by_isolation_arm()
