@@ -76,6 +76,38 @@ private Q_SLOTS:
         QCOMPARE(translated.value(QStringLiteral("customParams1_y")).toDouble(), 0.1);
     }
 
+    // A stored profile can still hold a value for a parameter that a newer
+    // version of the pack removed. The value reaches no lane, and the
+    // parameters that the pack still declares keep their lanes.
+    void testTranslateAnimationParamsIgnoresRemovedParam()
+    {
+        AnimationShaderEffect eff;
+        eff.id = QStringLiteral("burn");
+        eff.fragmentShaderPath = QStringLiteral("effect.frag");
+        AnimationShaderEffect::ParameterInfo speed;
+        speed.id = QStringLiteral("speed");
+        speed.type = QStringLiteral("float");
+        speed.defaultValue = 0.5;
+        AnimationShaderEffect::ParameterInfo scale;
+        scale.id = QStringLiteral("scale");
+        scale.type = QStringLiteral("float");
+        scale.defaultValue = 1.0;
+        eff.parameters = {speed, scale};
+
+        const QVariantMap stored{{QStringLiteral("speed"), 0.25},
+                                 {QStringLiteral("seedX"), 0.9},
+                                 {QStringLiteral("seedY"), 0.8},
+                                 {QStringLiteral("scale"), 2.0}};
+        const QVariantMap translated = AnimationShaderRegistry::translateAnimationParams(eff, stored);
+
+        QCOMPARE(translated.size(), 2);
+        QCOMPARE(translated.value(QStringLiteral("customParams1_x")).toDouble(), 0.25);
+        QCOMPARE(translated.value(QStringLiteral("customParams1_y")).toDouble(), 2.0);
+        QVERIFY(!translated.contains(QStringLiteral("seedX")));
+        QVERIFY(!translated.contains(QStringLiteral("seedY")));
+        QVERIFY(!translated.contains(QStringLiteral("customParams1_z")));
+    }
+
     void testTranslateAnimationParamsBoolCoerced()
     {
         AnimationShaderEffect eff;
