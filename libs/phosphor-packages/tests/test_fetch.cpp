@@ -300,7 +300,7 @@ private Q_SLOTS:
         tight.limits.maxDownloadBytes = 10;
         QVERIFY(ArchiveFetcher(tight)
                     .fetch(*Source::parse(url), {}, staging(), sha)
-                    .contains(QLatin1String("archive is larger")));
+                    .contains(QLatin1String("download is larger")));
     }
 };
 

@@ -42,6 +42,7 @@ set(phosphorpackages_public_HDRS
     include/PhosphorPackages/Installer.h
     include/PhosphorPackages/LockFile.h
     include/PhosphorPackages/Manifest.h
+    include/PhosphorPackages/PackageIndex.h
     include/PhosphorPackages/Resolver.h
     include/PhosphorPackages/Source.h
     include/PhosphorPackages/Store.h
@@ -56,6 +57,7 @@ set(phosphorpackages_SRCS
     src/installer.cpp
     src/lockfile.cpp
     src/manifest.cpp
+    src/packageindex.cpp
     src/resolver.cpp
     src/source.cpp
     src/staging.cpp

@@ -43,18 +43,23 @@ ArchiveFetcher::ArchiveFetcher(const AppProfile& profile)
 {
 }
 
-QString ArchiveFetcher::download(const QString& url, QByteArray& out) const
+QString ArchiveFetcher::download(const QString& url, QByteArray& out, bool* unreachable) const
 {
     out.clear();
+    if (unreachable)
+        *unreachable = false;
     const qint64 limit = m_profile.limits.maxDownloadBytes;
     const QUrl parsed(url);
     if (parsed.isLocalFile()) {
         QFile file(parsed.toLocalFile());
-        if (!file.open(QIODevice::ReadOnly))
+        if (!file.open(QIODevice::ReadOnly)) {
+            if (unreachable)
+                *unreachable = !file.exists();
             return QStringLiteral("cannot read %1").arg(parsed.toLocalFile());
+        }
         out = file.read(limit + 1);
         if (out.size() > limit)
-            return QStringLiteral("the archive is larger than %1 bytes").arg(limit);
+            return QStringLiteral("the download is larger than %1 bytes").arg(limit);
         return {};
     }
     if (!QCoreApplication::instance())
@@ -74,7 +79,7 @@ QString ArchiveFetcher::download(const QString& url, QByteArray& out) const
     QObject::connect(reply, &QNetworkReply::readyRead, &loop, [&] {
         out += reply->readAll();
         if (out.size() > limit) {
-            error = QStringLiteral("the archive is larger than %1 bytes").arg(limit);
+            error = QStringLiteral("the download is larger than %1 bytes").arg(limit);
             reply->abort();
         }
     });
@@ -82,6 +87,8 @@ QString ArchiveFetcher::download(const QString& url, QByteArray& out) const
     // The transfer timeout counts only a pause: this one counts the whole download.
     QTimer::singleShot(m_profile.limits.timeoutSeconds * 1000, reply, [&] {
         error = QStringLiteral("the download took longer than %1 seconds").arg(m_profile.limits.timeoutSeconds);
+        if (unreachable)
+            *unreachable = true;
         reply->abort();
     });
     if (!reply->isFinished())
@@ -90,9 +97,29 @@ QString ArchiveFetcher::download(const QString& url, QByteArray& out) const
         return error;
     out += reply->readAll();
     if (out.size() > limit)
-        return QStringLiteral("the archive is larger than %1 bytes").arg(limit);
-    if (reply->error() != QNetworkReply::NoError)
+        return QStringLiteral("the download is larger than %1 bytes").arg(limit);
+    if (reply->error() != QNetworkReply::NoError) {
+        if (unreachable) {
+            switch (reply->error()) {
+            case QNetworkReply::ConnectionRefusedError:
+            case QNetworkReply::RemoteHostClosedError:
+            case QNetworkReply::HostNotFoundError:
+            case QNetworkReply::TimeoutError:
+            case QNetworkReply::TemporaryNetworkFailureError:
+            case QNetworkReply::NetworkSessionFailedError:
+            case QNetworkReply::UnknownNetworkError:
+            case QNetworkReply::ProxyConnectionRefusedError:
+            case QNetworkReply::ProxyConnectionClosedError:
+            case QNetworkReply::ProxyNotFoundError:
+            case QNetworkReply::ProxyTimeoutError:
+                *unreachable = true;
+                break;
+            default:
+                break;
+            }
+        }
         return QStringLiteral("cannot download %1: %2").arg(url, reply->errorString());
+    }
     if (reply->url().scheme() != QLatin1String("https"))
         return QStringLiteral("the download of %1 left HTTPS").arg(url);
     return {};

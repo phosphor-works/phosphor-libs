@@ -74,6 +74,10 @@ QString readEntries(const QJsonValue& value, QMap<QString, LockEntry>& out)
                 return bad("requiredBy");
             entry.requiredBy.append(by.toString());
         }
+        const QJsonValue indexed = fields.value(QLatin1String("index"));
+        if (!indexed.isUndefined() && !indexed.isBool())
+            return bad("index");
+        entry.indexed = indexed.toBool();
         out.insert(entry.id, entry);
     }
     return {};
@@ -97,6 +101,8 @@ QJsonObject writeEntries(const QMap<QString, LockEntry>& entries)
             fields.insert(QStringLiteral("range"), entry.range);
         if (!entry.requiredBy.isEmpty())
             fields.insert(QStringLiteral("requiredBy"), QJsonArray::fromStringList(entry.requiredBy));
+        if (entry.indexed)
+            fields.insert(QStringLiteral("index"), true);
         out.insert(entry.id, fields);
     }
     return out;

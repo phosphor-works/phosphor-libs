@@ -3,6 +3,7 @@
 
 #include <PhosphorPackages/Fetch.h>
 #include <PhosphorPackages/Installer.h>
+#include <PhosphorPackages/PackageIndex.h>
 #include <PhosphorPackages/Resolver.h>
 #include <PhosphorPackages/Store.h>
 #include <PhosphorPackages/TreeHash.h>
@@ -11,6 +12,9 @@
 #include <QFileInfo>
 #include <QHash>
 #include <QLockFile>
+#include <QSet>
+
+#include <functional>
 
 namespace PhosphorPackages {
 
@@ -32,6 +36,9 @@ public:
     QString versions(const Source& source, QList<Candidate>& out) override
     {
         out.clear();
+        const IndexEntry* listed = nullptr;
+        if (const QString why = indexEntry(source, listed); !why.isEmpty())
+            return why;
         if (source.kind == Source::Kind::Archive) {
             // An archive holds one version: fetch it to know which.
             Candidate c;
@@ -40,30 +47,115 @@ public:
             out.append(c);
             return {};
         }
-        if (const auto it = m_versions.constFind(source.url); it != m_versions.cend()) {
-            out = *it;
-            return {};
+        QHash<QString, QList<Candidate>>::const_iterator all = m_versions.constFind(source.url);
+        if (all == m_versions.cend()) {
+            QList<RemoteVersion> remote;
+            if (const QString why = m_git.versions(source, remote); !why.isEmpty())
+                return why;
+            QList<Candidate> tags;
+            for (const RemoteVersion& r : std::as_const(remote))
+                tags.append({r.version, r.commit, {}, {}, {}});
+            all = m_versions.insert(source.url, tags);
         }
-        QList<RemoteVersion> remote;
-        if (const QString why = m_git.versions(source, remote); !why.isEmpty())
-            return why;
-        for (const RemoteVersion& r : std::as_const(remote))
-            out.append({r.version, r.commit, {}, {}, {}});
-        m_versions.insert(source.url, out);
+        // A source that is held to the index: only the versions that it
+        // reviewed, at the commits that it pins. The cache holds every tag,
+        // because a source can be held to the index after the cache is filled.
+        for (const Candidate& c : *all) {
+            if (!listed || listedAt(*listed, source, c))
+                out.append(c);
+        }
+        if (listed && out.isEmpty() && !all->isEmpty())
+            return QStringLiteral("the package index lists no version of %1 that its source tags at the pinned commit")
+                .arg(listed->id);
         return {};
+    }
+
+    QString indexSource(const QString& id, QString& spec) override
+    {
+        spec.clear();
+        QString error;
+        const PackageIndex* index = m_loadIndex ? m_loadIndex(error) : nullptr;
+        if (!index) {
+            // An installed package that the index gave keeps its source, also
+            // with no index set up any more. A new version of it still fails
+            // the check without an index.
+            if (const auto installed = m_lock.packages.constFind(id);
+                installed != m_lock.packages.cend() && installed->indexed) {
+                spec = installed->source;
+                if (const auto source = Source::parse(spec))
+                    markIndexed(*source);
+                return {};
+            }
+            return error.isEmpty() ? Catalog::indexSource(id, spec) : error;
+        }
+        const auto it = index->packages.constFind(id);
+        if (it == index->packages.cend())
+            return QStringLiteral("%1 is not in the package index").arg(id);
+        spec = it->source;
+        if (const auto source = Source::parse(spec))
+            markIndexed(*source);
+        return {};
+    }
+
+    /// Holds @p source to the index: its versions are those that the
+    /// index lists, with the files that it pins.
+    void markIndexed(const Source& source)
+    {
+        m_indexedSources.insert(PackageIndex::sourceKey(source));
+    }
+    bool isIndexed(const Source& source) const
+    {
+        return m_indexedSources.contains(PackageIndex::sourceKey(source));
+    }
+    /// @p loader gives the index of this plan, else the reason that it
+    /// cannot be read (empty: no index is set up).
+    void setIndexLoader(std::function<const PackageIndex*(QString&)> loader)
+    {
+        m_loadIndex = std::move(loader);
     }
 
     QString manifest(const Source& source, Candidate& candidate, Manifest& out) override
     {
-        if (candidate.directory.isEmpty()) {
-            if (source.kind == Source::Kind::Archive) {
-                if (const QString why = fetchArchive(source, candidate.archiveSha256, candidate); !why.isEmpty())
-                    return why;
-            } else if (const QString why = fetchGit(source, candidate); !why.isEmpty()) {
-                return why;
-            }
+        const IndexEntry* listed = nullptr;
+        if (const QString why = indexEntry(source, listed); !why.isEmpty())
+            return why;
+        if (const QString why = fetch(source, candidate); !why.isEmpty())
+            return why;
+        // The files must be those that the index reviewed.
+        if (const QString why = checkPin(listed, source, candidate); !why.isEmpty())
+            return why;
+        if (const QString why = Manifest::read(candidate.directory, m_profile, out); !why.isEmpty())
+            return why;
+        if (listed) {
+            if (out.kind != listed->kind)
+                return QStringLiteral("%1 %2 declares the kind %3, and the package index lists the kind %4")
+                    .arg(listed->id, candidate.version.toString(), Manifest::kindName(out.kind),
+                         Manifest::kindName(listed->kind));
+            if (out.permissions.keys() != listed->versions.value(candidate.version).permissions)
+                return QStringLiteral("the permissions of %1 %2 are not those that the package index lists")
+                    .arg(listed->id, candidate.version.toString());
         }
-        return Manifest::read(candidate.directory, m_profile, out);
+        return {};
+    }
+
+    /// Fetches the files of @p candidate when it has none, with no check
+    /// against the index.
+    QString fetch(const Source& source, Candidate& candidate)
+    {
+        if (!candidate.directory.isEmpty())
+            return {};
+        return source.kind == Source::Kind::Archive ? fetchArchive(source, candidate.archiveSha256, candidate)
+                                                    : fetchGit(source, candidate);
+    }
+
+    /// For a source that is held to the index: whether the index lists
+    /// @p candidate, at the commit or archive and the tree that it pins.
+    QString checkListed(const Source& source, const Candidate& candidate) const
+    {
+        const IndexEntry* listed = nullptr;
+        if (const QString why = indexEntry(source, listed); !why.isEmpty())
+            return why;
+        return checkPin(listed, source, candidate);
     }
 
     /// Fetches the version that @p entry pins. Its tree must match.
@@ -86,6 +178,40 @@ public:
     }
 
 private:
+    /// The entry of @p source when the source is held to the index. A
+    /// source that is held to the index fails closed: with no index, or with
+    /// no entry for it.
+    QString indexEntry(const Source& source, const IndexEntry*& out) const
+    {
+        out = nullptr;
+        if (!isIndexed(source))
+            return {};
+        QString error;
+        const PackageIndex* index = m_loadIndex ? m_loadIndex(error) : nullptr;
+        if (!index)
+            return QStringLiteral("cannot check %1 against the package index: %2")
+                .arg(source.spec, error.isEmpty() ? QStringLiteral("no package index is set up") : error);
+        out = index->entryFor(source);
+        if (!out)
+            return QStringLiteral("the package index no longer lists %1").arg(source.spec);
+        return {};
+    }
+
+    static bool listedAt(const IndexEntry& entry, const Source& source, const Candidate& c)
+    {
+        const auto pin = entry.versions.constFind(c.version);
+        return pin != entry.versions.cend()
+            && (source.kind == Source::Kind::Git ? pin->commit == c.commit : pin->archiveSha256 == c.archiveSha256);
+    }
+
+    static QString checkPin(const IndexEntry* listed, const Source& source, const Candidate& c)
+    {
+        if (listed && (!listedAt(*listed, source, c) || listed->versions.value(c.version).tree != c.tree))
+            return QStringLiteral("the files of %1 %2 do not match the package index")
+                .arg(listed->id, c.version.toString());
+        return {};
+    }
+
     QString finish(const QString& staging, Candidate& c)
     {
         Tree tree;
@@ -168,6 +294,8 @@ private:
     ArchiveFetcher m_archives;
     QHash<QString, QList<Candidate>> m_versions;
     QHash<QString, Candidate> m_fetched;
+    std::function<const PackageIndex*(QString&)> m_loadIndex;
+    QSet<QString> m_indexedSources;
 };
 
 namespace {
@@ -210,13 +338,57 @@ struct Installer::Private
     Store store;
     Lock lock;
     std::unique_ptr<QLockFile> storeLock;
+    /// The package index, read on its first use in each plan.
+    std::optional<PackageIndex> index;
+    bool indexOffline = false;
+    QString indexError;
     std::unique_ptr<FetchCatalog> catalog;
+
+    const PackageIndex* loadIndex()
+    {
+        if (profile.indexUrl.isEmpty())
+            return nullptr;
+        if (!index && indexError.isEmpty()) {
+            PackageIndex read;
+            indexError = PackageIndex::load(profile, read, indexOffline);
+            if (indexError.isEmpty())
+                index = read;
+        }
+        return index ? &*index : nullptr;
+    }
 
     FetchCatalog& fetcher()
     {
         if (!catalog)
-            catalog = std::make_unique<FetchCatalog>(profile, store, lock);
+            catalog = makeCatalog(std::nullopt);
         return *catalog;
+    }
+
+    /// A new catalog and index for a plan: each plan asks the sources and
+    /// the index again. A lock entry that the index gave keeps its source
+    /// held to the index, except @p leaving, an explicit source of an add.
+    void newCatalog(const std::optional<Source>& leaving = std::nullopt)
+    {
+        index.reset();
+        indexError.clear();
+        indexOffline = false;
+        catalog = makeCatalog(leaving);
+    }
+
+    std::unique_ptr<FetchCatalog> makeCatalog(const std::optional<Source>& leaving)
+    {
+        auto made = std::make_unique<FetchCatalog>(profile, store, lock);
+        made->setIndexLoader([this](QString& error) {
+            const PackageIndex* read = loadIndex();
+            error = indexError;
+            return read;
+        });
+        for (const LockEntry& entry : lock.packages) {
+            const auto source = Source::parse(entry.source);
+            if (entry.indexed && source && !(leaving && leaving->sameAs(*source)))
+                made->markIndexed(*source);
+        }
+        return made;
     }
 
     /// The installed packages as resolved choices, from the store.
@@ -256,9 +428,30 @@ struct Installer::Private
         QMap<QString, Resolved> resolved;
         if (const QString why = resolve(roots, fetcher(), seed, profile.limits.maxPackages, resolved); !why.isEmpty())
             return why;
+        // A version that the resolver kept from the installed packages, or
+        // chose before its source was held to the index, is checked here.
+        for (const Resolved& r : std::as_const(resolved)) {
+            if (!fetcher().isIndexed(r.source))
+                continue;
+            // A lock entry that the index gave was checked when it was added.
+            // It needs no index while it does not change.
+            const auto before = lock.packages.constFind(r.id);
+            const LockEntry after = lockEntry(r);
+            const auto from = before == lock.packages.cend() ? std::nullopt : Source::parse(before->source);
+            if (from && before->indexed && from->sameAs(r.source) && before->version == after.version
+                && before->commit == after.commit && before->archiveSha256 == after.archiveSha256
+                && before->tree == after.tree)
+                continue;
+            if (const QString why = fetcher().checkListed(r.source, r.candidate); !why.isEmpty())
+                return QStringLiteral("%1 %2: %3").arg(r.id, r.candidate.version.toString(), why);
+        }
         out = {};
-        for (const Resolved& r : std::as_const(resolved))
-            out.next.packages.insert(r.id, lockEntry(r));
+        out.indexOffline = index.has_value() && indexOffline;
+        for (const Resolved& r : std::as_const(resolved)) {
+            LockEntry entry = lockEntry(r);
+            entry.indexed = fetcher().isIndexed(r.source);
+            out.next.packages.insert(r.id, entry);
+        }
         for (const Resolved& r : std::as_const(resolved)) {
             const auto before = lock.packages.constFind(r.id);
             const LockEntry after = out.next.packages.value(r.id);
@@ -345,10 +538,24 @@ QString Installer::planAdd(const QString& spec, const QString& rangeText, bool r
 {
     if (!d->storeLock)
         return QStringLiteral("the installer is not open");
-    // Each plan asks the sources again: a tag can come between two plans.
-    d->catalog.reset();
     QString why;
-    const auto source = Source::parse(spec, &why);
+    // A package ID alone names an entry of the package index.
+    QString given = spec;
+    const bool byName = isPackageId(spec) && !Source::parse(spec);
+    std::optional<Source> source;
+    if (byName) {
+        // Each plan asks the sources and the index again: a tag can come
+        // between two plans.
+        d->newCatalog();
+        if (const QString failed = d->fetcher().indexSource(spec, given); !failed.isEmpty())
+            return failed;
+        source = Source::parse(given, &why);
+    } else {
+        source = Source::parse(spec, &why);
+        // An explicit source can leave the index: the index holds it only
+        // when it gives the source again in this plan.
+        d->newCatalog(source);
+    }
     if (!source)
         return why;
     const auto range = VersionRange::parse(rangeText.isEmpty() ? QStringLiteral("*") : rangeText, &why);
@@ -369,6 +576,8 @@ QString Installer::planAdd(const QString& spec, const QString& rangeText, bool r
     Manifest manifest;
     if (const QString failed = d->fetcher().manifest(*source, *best, manifest); !failed.isEmpty())
         return failed;
+    if (byName && manifest.id != spec)
+        return QStringLiteral("the package index names %1, but its source holds %2").arg(spec, manifest.id);
     // Another source for an installed ID takes over its approvals and its
     // state in the app: only on the user's explicit word.
     if (const auto installed = d->lock.packages.constFind(manifest.id); installed != d->lock.packages.cend()) {
@@ -377,10 +586,10 @@ QString Installer::planAdd(const QString& spec, const QString& rangeText, bool r
             return QStringLiteral(
                        "%1 holds the package %2, which is installed from %3 already. Remove that package "
                        "first, or replace it")
-                .arg(spec, manifest.id, installed->source);
+                .arg(source->spec, manifest.id, installed->source);
     }
     QList<Requirement> roots = d->roots(manifest.id);
-    roots.append({manifest.id, spec, *range, {}});
+    roots.append({manifest.id, given, *range, {}});
     return d->plan(roots, d->seed({manifest.id}), out);
 }
 
@@ -388,8 +597,9 @@ QString Installer::planUpdate(const QStringList& ids, Plan& out)
 {
     if (!d->storeLock)
         return QStringLiteral("the installer is not open");
-    // Each plan asks the sources again: a tag can come between two plans.
-    d->catalog.reset();
+    // Each plan asks the sources and the index again: a tag can come between
+    // two plans.
+    d->newCatalog();
     for (const QString& id : ids) {
         if (!d->lock.packages.contains(id) || !d->lock.packages.value(id).direct())
             return QStringLiteral("%1 is not a package that was added").arg(id);
@@ -402,8 +612,9 @@ QString Installer::planRemove(const QString& id, Plan& out)
 {
     if (!d->storeLock)
         return QStringLiteral("the installer is not open");
-    // Each plan asks the sources again: a tag can come between two plans.
-    d->catalog.reset();
+    // Each plan asks the sources and the index again: a tag can come between
+    // two plans.
+    d->newCatalog();
     const auto it = d->lock.packages.constFind(id);
     if (it == d->lock.packages.cend() || !it->direct())
         return QStringLiteral("%1 is not a package that was added").arg(id);
@@ -419,8 +630,9 @@ QString Installer::planRollback(Plan& out)
 {
     if (!d->storeLock)
         return QStringLiteral("the installer is not open");
-    // Each plan asks the sources again: a tag can come between two plans.
-    d->catalog.reset();
+    // Each plan asks the sources and the index again: a tag can come between
+    // two plans.
+    d->newCatalog();
     if (!d->lock.hasPrevious)
         return QStringLiteral("there is no change to roll back");
     out = {};
@@ -468,9 +680,12 @@ QString Installer::apply(const Plan& plan)
         const auto source = Source::parse(entry.source, &why);
         if (!source)
             return why;
-        // The fetch that the plan made, else a fetch at the pin.
+        // The fetch that the plan made, else a fetch at the pin. The plan
+        // checked it against the package index.
         Manifest manifest;
-        why = d->fetcher().manifest(*source, c, manifest);
+        why = d->fetcher().fetch(*source, c);
+        if (why.isEmpty())
+            why = Manifest::read(c.directory, d->profile, manifest);
         if (why.isEmpty() && c.tree != entry.tree)
             why = d->fetcher().fetchPinned(entry, c);
         if (!why.isEmpty())
@@ -508,6 +723,20 @@ QString Installer::sync(QStringList& fetched)
     const QStringList problems = d->store.link(d->lock);
     d->store.prune(d->lock);
     return problems.join(QLatin1Char('\n'));
+}
+
+QString Installer::loadIndex(PackageIndex& out, bool& offline)
+{
+    out = {};
+    offline = false;
+    if (d->profile.indexUrl.isEmpty())
+        return QStringLiteral("no package index is set up");
+    const PackageIndex* index = d->loadIndex();
+    if (!index)
+        return d->indexError;
+    out = *index;
+    offline = d->indexOffline;
+    return {};
 }
 
 QStringList Installer::verify() const

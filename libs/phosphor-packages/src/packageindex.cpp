@@ -1,0 +1,198 @@
+// SPDX-FileCopyrightText: 2026 Phosphor Works Team
+// SPDX-License-Identifier: LGPL-2.1-or-later
+
+#include <PhosphorPackages/Fetch.h>
+#include <PhosphorPackages/PackageIndex.h>
+#include <PhosphorPackages/TreeHash.h>
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QtGlobal>
+
+#include <algorithm>
+
+namespace PhosphorPackages {
+
+namespace {
+constexpr int MaxEntries = 10000;
+constexpr int MaxVersions = 256;
+constexpr int MaxText = 512;
+
+bool isHex(const QString& text, int length)
+{
+    static const QRegularExpression re(QStringLiteral("\\A[0-9a-f]+\\z"));
+    return text.size() == length && re.match(text).hasMatch();
+}
+
+/// A character that changes the order or the lines in which text shows:
+/// a control character, a bidirectional control, or a line or paragraph
+/// separator.
+bool hidesOrder(QChar c)
+{
+    const char16_t u = c.unicode();
+    return u < 0x20 || u == 0x7f || (u >= 0x202a && u <= 0x202e) || (u >= 0x2066 && u <= 0x2069) || u == 0x200e
+        || u == 0x200f || u == 0x061c || u == 0x2028 || u == 0x2029;
+}
+
+/// Text of 1 to @p limit characters that shows as it reads.
+bool text(const QJsonValue& value, int limit)
+{
+    const QString s = value.toString();
+    return value.isString() && !s.trimmed().isEmpty() && s.size() <= limit
+        && std::none_of(s.cbegin(), s.cend(), hidesOrder);
+}
+} // namespace
+
+QString PackageIndex::sourceKey(const Source& source)
+{
+    return (source.kind == Source::Kind::Git ? QStringLiteral("git ") : QStringLiteral("archive ")) + source.url;
+}
+
+const IndexEntry* PackageIndex::entryFor(const Source& source) const
+{
+    const auto id = idBySource.constFind(sourceKey(source));
+    if (id == idBySource.cend())
+        return nullptr;
+    const auto entry = packages.constFind(*id);
+    return entry == packages.cend() ? nullptr : &*entry;
+}
+
+QString PackageIndex::parse(const QByteArray& json, const AppProfile& profile, PackageIndex& result, bool local)
+{
+    result = {};
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(json, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !document.isObject())
+        return QStringLiteral("the index is not a JSON object");
+    const QJsonObject root = document.object();
+    const QJsonValue indexVersion = root.value(QLatin1String("indexVersion"));
+    if (!indexVersion.isDouble() || indexVersion.toDouble() != double(indexVersion.toInt()))
+        return QStringLiteral("the index has no valid indexVersion. This version reads %1").arg(FormatVersion);
+    if (indexVersion.toInt() != FormatVersion)
+        return QStringLiteral("the index has indexVersion %1, and this version reads %2")
+            .arg(indexVersion.toInt())
+            .arg(FormatVersion);
+    const QJsonObject packages = root.value(QLatin1String("packages")).toObject();
+    if (packages.size() > MaxEntries)
+        return QStringLiteral("the index has more than %1 packages").arg(MaxEntries);
+    PackageIndex out;
+    for (auto it = packages.begin(); it != packages.end(); ++it) {
+        const QJsonObject fields = it.value().toObject();
+        IndexEntry entry;
+        entry.id = it.key();
+        const QString shownId = entry.id.left(64);
+        const auto bad = [&](const QString& field) {
+            return QStringLiteral("the index entry %1 has no valid %2").arg(shownId, field);
+        };
+        if (!isPackageId(entry.id) || !it.value().isObject())
+            return QStringLiteral("the index entry %1 is not a package").arg(shownId);
+        entry.source = fields.value(QLatin1String("source")).toString();
+        QString sourceError;
+        const auto source = Source::parse(entry.source, &sourceError);
+        if (!source)
+            return QStringLiteral("the source of the index entry %1 is not valid: %2").arg(shownId, sourceError);
+        if (source->local() && !local)
+            return QStringLiteral("the index entry %1 names a local file. Only an index on this computer can do that")
+                .arg(shownId);
+        const QString key = sourceKey(*source);
+        if (const auto twin = out.idBySource.constFind(key); twin != out.idBySource.cend())
+            return QStringLiteral("the index entries %1 and %2 name the same source").arg(*twin, shownId);
+        const QString kind = fields.value(QLatin1String("kind")).toString(QStringLiteral("package"));
+        if (kind == QLatin1String("library"))
+            entry.kind = Manifest::Kind::Library;
+        else if (kind != QLatin1String("package"))
+            return bad(QStringLiteral("kind"));
+        if (!text(fields.value(QLatin1String("name")), 64))
+            return bad(QStringLiteral("name"));
+        entry.name = fields.value(QLatin1String("name")).toString();
+        if (!text(fields.value(QLatin1String("description")), MaxText))
+            return bad(QStringLiteral("description"));
+        entry.description = fields.value(QLatin1String("description")).toString();
+        const QJsonObject versions = fields.value(QLatin1String("versions")).toObject();
+        if (versions.isEmpty() || versions.size() > MaxVersions)
+            return QStringLiteral("the index entry %1 must have 1 to %2 versions").arg(shownId).arg(MaxVersions);
+        const bool git = source->kind == Source::Kind::Git;
+        for (auto v = versions.begin(); v != versions.end(); ++v) {
+            const auto version = Version::parse(v.key());
+            const QJsonObject pin = v.value().toObject();
+            IndexVersion indexed;
+            indexed.commit = pin.value(QLatin1String("commit")).toString();
+            indexed.archiveSha256 = pin.value(QLatin1String("archiveSha256")).toString();
+            indexed.tree = pin.value(QLatin1String("tree")).toString();
+            if (!version || !isTreeHash(indexed.tree)
+                || (git ? !isHex(indexed.commit, 40) && !isHex(indexed.commit, 64) : !isHex(indexed.archiveSha256, 64)))
+                return bad(QStringLiteral("pin of the version %1").arg(v.key().left(32)));
+            for (const QJsonValue& permission : pin.value(QLatin1String("permissions")).toArray()) {
+                if (!profile.permissionNames.contains(permission.toString()))
+                    return bad(QStringLiteral("permission of the version %1").arg(v.key().left(32)));
+                indexed.permissions << permission.toString();
+            }
+            indexed.permissions.sort();
+            indexed.permissions.removeDuplicates();
+            entry.versions.insert(*version, indexed);
+        }
+        out.idBySource.insert(key, entry.id);
+        out.packages.insert(entry.id, entry);
+    }
+    result = out;
+    return {};
+}
+
+QString PackageIndex::load(const AppProfile& profile, PackageIndex& out, bool& offline)
+{
+    out = {};
+    offline = false;
+    if (profile.indexUrl.isEmpty())
+        return QStringLiteral("no package index is set up");
+    QByteArray json;
+    const bool local = profile.indexUrl.startsWith(QLatin1String("file:"));
+    bool unreachable = false;
+    const QString why = ArchiveFetcher(profile).download(profile.indexUrl, json, &unreachable);
+    if (why.isEmpty()) {
+        // A fresh index that this version cannot read is an error, and the
+        // copy stays as it is.
+        if (const QString refused = parse(json, profile, out, local); !refused.isEmpty())
+            return QStringLiteral("cannot read the package index %1: %2").arg(profile.indexUrl, refused);
+        if (!profile.indexCache.isEmpty()) {
+            QDir().mkpath(QFileInfo(profile.indexCache).absolutePath());
+            QSaveFile copy(profile.indexCache);
+            if (!copy.open(QIODevice::WriteOnly) || copy.write(json) != json.size() || !copy.commit())
+                qWarning("cannot write the copy of the package index to %s: %s", qPrintable(profile.indexCache),
+                         qPrintable(copy.errorString()));
+        }
+        return {};
+    }
+    // Only an index that cannot be reached falls back to the copy of the
+    // last good read.
+    QFile copy(profile.indexCache);
+    if (!unreachable || profile.indexCache.isEmpty() || !copy.open(QIODevice::ReadOnly))
+        return QStringLiteral("cannot read the package index %1: %2").arg(profile.indexUrl, why);
+    if (const QString cached = parse(copy.read(profile.limits.maxDownloadBytes + 1), profile, out, local);
+        !cached.isEmpty())
+        return QStringLiteral("cannot read the package index %1: %2. Its copy is not valid: %3")
+            .arg(profile.indexUrl, why, cached);
+    offline = true;
+    return {};
+}
+
+QList<IndexEntry> PackageIndex::search(const QString& query) const
+{
+    const QStringList words = query.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    QList<IndexEntry> out;
+    for (const IndexEntry& entry : packages) {
+        const QString haystack = entry.id + QLatin1Char(' ') + entry.name + QLatin1Char(' ') + entry.description;
+        if (std::all_of(words.cbegin(), words.cend(), [&](const QString& word) {
+                return haystack.contains(word, Qt::CaseInsensitive);
+            }))
+            out.append(entry);
+    }
+    return out;
+}
+
+} // namespace PhosphorPackages
