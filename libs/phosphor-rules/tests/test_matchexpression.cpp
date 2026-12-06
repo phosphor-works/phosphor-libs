@@ -10,7 +10,10 @@
 #include <QVariant>
 #include <QVariantList>
 
+#include "TestVocabulary.h"
+
 using namespace PhosphorRules;
+using namespace PhosphorRules::TestVocabulary;
 using PhosphorProtocol::WindowType;
 
 namespace {
@@ -37,6 +40,16 @@ class TestMatchExpression : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
+
+    void initTestCase()
+    {
+        registerTestFields();
+    }
+
+    void cleanupTestCase()
+    {
+        unregisterTestFields();
+    }
 
     // ── Catch-all ──
 
@@ -145,37 +158,37 @@ private Q_SLOTS:
         QVERIFY(eq.evaluate(firefoxQuery()));
     }
 
-    void testTiledWindowCount_contextNumeric()
+    void testRegisteredOptionalContextNumeric()
     {
-        // "Switch algorithm once a second window opens" — a TiledWindowCount
-        // predicate matches numerically on the context fact, and is inert when
-        // the count is unknown (absent), like any other optional field.
-        const auto moreThanOne = MatchExpression::makeLeaf(Field::TiledWindowCount, Operator::GreaterThan, 1);
-        const auto exactlyOne = MatchExpression::makeLeaf(Field::TiledWindowCount, Operator::Equals, 1);
+        // A registered optional Int context field (TestField::Load) matches
+        // numerically on the context fact, and is inert when the value is
+        // unknown (absent), like any other optional field.
+        const auto moreThanOne = MatchExpression::makeLeaf(TestField::Load, Operator::GreaterThan, 1);
+        const auto exactlyOne = MatchExpression::makeLeaf(TestField::Load, Operator::Equals, 1);
 
         WindowQuery one;
         one.screenId = QStringLiteral("DP-2");
-        one.tiledWindowCount = 1;
+        one.registeredValues.insert(TestField::Load, 1);
         QVERIFY(!moreThanOne.evaluate(one));
         QVERIFY(exactlyOne.evaluate(one));
 
         WindowQuery two = one;
-        two.tiledWindowCount = 2;
+        two.registeredValues.insert(TestField::Load, 2);
         QVERIFY(moreThanOne.evaluate(two));
         QVERIFY(!exactlyOne.evaluate(two));
 
-        // Zero is a genuine value (an empty tiled desktop), distinct from unknown:
-        // an `Equals 0` predicate matches it but a positive count does not. This is
-        // why tiledWindowCount is std::optional rather than a defaulted int.
+        // Zero is a genuine value, distinct from unknown: an `Equals 0`
+        // predicate matches it but a positive count does not. This is why the
+        // field has no default value.
         WindowQuery zero;
         zero.screenId = QStringLiteral("DP-2");
-        zero.tiledWindowCount = 0;
-        const auto exactlyZero = MatchExpression::makeLeaf(Field::TiledWindowCount, Operator::Equals, 0);
+        zero.registeredValues.insert(TestField::Load, 0);
+        const auto exactlyZero = MatchExpression::makeLeaf(TestField::Load, Operator::Equals, 0);
         QVERIFY(exactlyZero.evaluate(zero));
         QVERIFY(!moreThanOne.evaluate(zero));
 
-        // Unknown count (engine not tiling this context) — every direct predicate
-        // is inert (an absent field never matches).
+        // Unknown value — every direct predicate is inert (an absent field
+        // never matches).
         WindowQuery unknown;
         unknown.screenId = QStringLiteral("DP-2");
         QVERIFY(!moreThanOne.evaluate(unknown));
@@ -242,29 +255,25 @@ private Q_SLOTS:
         q.isModal = true;
         q.keepAbove = false;
         q.captionNormal = QStringLiteral("Save As");
-        q.zone = QStringLiteral("{a1b2c3d4-0000-0000-0000-000000000001}");
-        q.isFloating = true;
-        q.isSnapped = false;
-        q.isTiled = true;
+        q.registeredValues.insert(TestField::Group, QStringLiteral("{a1b2c3d4-0000-0000-0000-000000000001}"));
+        q.registeredValues.insert(TestField::IsPinned, true);
 
         // Numeric position fields (including a negative coordinate).
         QVERIFY(MatchExpression::makeLeaf(Field::PositionX, Operator::GreaterThan, 1000).evaluate(q));
         QVERIFY(MatchExpression::makeLeaf(Field::PositionX, Operator::Equals, 1920).evaluate(q));
         QVERIFY(MatchExpression::makeLeaf(Field::PositionY, Operator::LessThan, 0).evaluate(q));
 
-        // Bool state / accessory / placement fields — only Equals is meaningful.
+        // Bool state / accessory / registered fields — only Equals is meaningful.
         QVERIFY(MatchExpression::makeLeaf(Field::IsModal, Operator::Equals, true).evaluate(q));
         QVERIFY(!MatchExpression::makeLeaf(Field::IsModal, Operator::Equals, false).evaluate(q));
         QVERIFY(MatchExpression::makeLeaf(Field::KeepAbove, Operator::Equals, false).evaluate(q));
-        QVERIFY(MatchExpression::makeLeaf(Field::IsFloating, Operator::Equals, true).evaluate(q));
-        QVERIFY(MatchExpression::makeLeaf(Field::IsSnapped, Operator::Equals, false).evaluate(q));
-        QVERIFY(MatchExpression::makeLeaf(Field::IsTiled, Operator::Equals, true).evaluate(q));
-        QVERIFY(!MatchExpression::makeLeaf(Field::IsTiled, Operator::Equals, false).evaluate(q));
+        QVERIFY(MatchExpression::makeLeaf(TestField::IsPinned, Operator::Equals, true).evaluate(q));
+        QVERIFY(!MatchExpression::makeLeaf(TestField::IsPinned, Operator::Equals, false).evaluate(q));
 
         // String fields.
         QVERIFY(
             MatchExpression::makeLeaf(Field::CaptionNormal, Operator::Contains, QStringLiteral("Save")).evaluate(q));
-        QVERIFY(MatchExpression::makeLeaf(Field::Zone, Operator::Equals,
+        QVERIFY(MatchExpression::makeLeaf(TestField::Group, Operator::Equals,
                                           QStringLiteral("{a1b2c3d4-0000-0000-0000-000000000001}"))
                     .evaluate(q));
 
@@ -272,9 +281,9 @@ private Q_SLOTS:
         WindowQuery bare;
         bare.appId = QStringLiteral("firefox");
         QVERIFY(!MatchExpression::makeLeaf(Field::IsModal, Operator::Equals, true).evaluate(bare));
-        QVERIFY(!MatchExpression::makeLeaf(Field::IsTiled, Operator::Equals, true).evaluate(bare));
+        QVERIFY(!MatchExpression::makeLeaf(TestField::IsPinned, Operator::Equals, true).evaluate(bare));
         QVERIFY(!MatchExpression::makeLeaf(Field::PositionX, Operator::GreaterThan, 0).evaluate(bare));
-        QVERIFY(!MatchExpression::makeLeaf(Field::Zone, Operator::Equals,
+        QVERIFY(!MatchExpression::makeLeaf(TestField::Group, Operator::Equals,
                                            QStringLiteral("{a1b2c3d4-0000-0000-0000-000000000001}"))
                      .evaluate(bare));
     }
@@ -289,24 +298,24 @@ private Q_SLOTS:
         QVERIFY(!dialog.evaluate(firefoxQuery()));
     }
 
-    void testModeField_contextLeaf()
+    void testRegisteredContextStringLeaf()
     {
-        // Mode is a context field — always present. A
-        // `Mode Equals ModeToken::Tiling` leaf matches a query in tiling mode
-        // and nothing else.
-        const auto tilingLeaf = MatchExpression::makeLeaf(Field::Mode, Operator::Equals, QString(ModeToken::Tiling));
+        // A registered context string field with an empty default is present
+        // on every query. A `Stage Equals live` leaf matches a live query and
+        // nothing else.
+        const auto liveLeaf = MatchExpression::makeLeaf(TestField::Stage, Operator::Equals, QString(StageToken::Live));
 
-        WindowQuery tiling;
-        tiling.mode = QString(ModeToken::Tiling);
-        QVERIFY(tilingLeaf.evaluate(tiling));
+        WindowQuery live;
+        live.registeredValues.insert(TestField::Stage, QString(StageToken::Live));
+        QVERIFY(liveLeaf.evaluate(live));
 
-        WindowQuery snapping;
-        snapping.mode = QString(ModeToken::Snapping);
-        QVERIFY(!tilingLeaf.evaluate(snapping));
+        WindowQuery draft;
+        draft.registeredValues.insert(TestField::Stage, QString(StageToken::Draft));
+        QVERIFY(!liveLeaf.evaluate(draft));
 
-        // A floating window carries no mode (empty token) — the leaf is inert.
-        WindowQuery floating; // mode defaults to empty
-        QVERIFY(!tilingLeaf.evaluate(floating));
+        // No value reads the empty default: the leaf is inert.
+        WindowQuery unset;
+        QVERIFY(!liveLeaf.evaluate(unset));
     }
 
     // ── Composites ──
@@ -374,10 +383,11 @@ private Q_SLOTS:
         const auto winLeaf = MatchExpression::makeLeaf(Field::AppId, Operator::Equals, QStringLiteral("firefox"));
         QVERIFY(!winLeaf.isContextOnly());
 
-        // TiledWindowCount is a context field, so a leaf on it is context-only —
-        // a SetTilingAlgorithm rule keyed on it must pass the context-action
-        // compatibility check rather than be misread as a window match.
-        const auto countLeaf = MatchExpression::makeLeaf(Field::TiledWindowCount, Operator::GreaterThan, 1);
+        // A registered context field is context, so a leaf on it is
+        // context-only — a context-action rule keyed on it must pass the
+        // context-action compatibility check rather than be misread as a
+        // window match.
+        const auto countLeaf = MatchExpression::makeLeaf(TestField::Load, Operator::GreaterThan, 1);
         QVERIFY(countLeaf.isContextOnly());
 
         const auto ctxComposite = MatchExpression::makeAll({
@@ -559,13 +569,19 @@ private Q_SLOTS:
         QVERIFY(reloaded->isCatchAll());
     }
 
-    void testJson_rejectsUnknownField()
+    void testJson_keepsUnknownFieldOpaque()
     {
+        // A field that the process does not know is kept as an opaque leaf
+        // that never matches (test_fieldregistry covers it in full).
         QJsonObject o;
         o.insert(QStringLiteral("field"), QStringLiteral("bogus"));
         o.insert(QStringLiteral("op"), QStringLiteral("equals"));
         o.insert(QStringLiteral("value"), QStringLiteral("x"));
-        QVERIFY(!MatchExpression::fromJson(o).has_value());
+        const auto expr = MatchExpression::fromJson(o);
+        QVERIFY(expr.has_value());
+        QVERIFY(expr->isOpaque());
+        QVERIFY(!expr->evaluate(firefoxQuery()));
+        QCOMPARE(expr->toJson(), o);
     }
 
     void testJson_rejectsUnknownOperator()

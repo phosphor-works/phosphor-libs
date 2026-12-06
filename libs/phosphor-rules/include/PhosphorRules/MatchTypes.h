@@ -4,6 +4,7 @@
 #pragma once
 
 #include <QLatin1StringView>
+#include <QList>
 #include <QSet>
 #include <QString>
 #include <QStringView>
@@ -11,15 +12,22 @@
 #include <cmath>
 #include <optional>
 
+#include "phosphorrules_export.h"
+
 namespace PhosphorRules {
 
-/// Match fields. Each names one attribute of a WindowQuery — either a
-/// window property (absent during a windowless context query) or a context
-/// attribute (present during context resolution, except the optional
-/// tiledWindowCount, screenWidth and screenHeight, each absent when unknown).
-/// A predicate over an absent field evaluates false, which is what makes
-/// window-property rules naturally inert during context resolution without
-/// special-casing.
+/// Match fields. Each names one attribute of a WindowQuery: either a window
+/// property (absent during a windowless context query) or a context attribute
+/// (present during context resolution, except the optional screenWidth and
+/// screenHeight, each absent when unknown). A predicate over an absent field
+/// evaluates false, which is what makes window-property rules naturally inert
+/// during context resolution without special-casing.
+///
+/// The enumerators are the built-in fields: the window and context attributes
+/// that every window manager has. A consumer adds the terms of its own domain
+/// as registered fields (FieldRegistry.h), with an id at or above
+/// @ref FirstRegisteredField. A `Field` value is therefore either one of the
+/// enumerators below or a registered id.
 enum class Field : int {
     // ── Window properties [0, 29] ────────────────────────────────────────
     AppId = 0,
@@ -32,9 +40,9 @@ enum class Field : int {
     IsSticky = 7,
     IsFullscreen = 8,
     IsMinimized = 9,
-    ScreenId = 10, ///< context — always present
-    VirtualDesktop = 11, ///< context — always present
-    Activity = 12, ///< context — always present
+    ScreenId = 10, ///< context, always present
+    VirtualDesktop = 11, ///< context, always present
+    Activity = 12, ///< context, always present
     IsMaximized = 13,
     IsFocused = 14,
     IsTransient = 15,
@@ -52,74 +60,28 @@ enum class Field : int {
     PositionX = 27,
     PositionY = 28,
     CaptionNormal = 29,
-    // ── Placement extension fields [30, 33] ──────────────────────────────
-    IsFloating = 30, ///< floated out of tiling (any placement engine)
-    IsSnapped = 31, ///< occupies a snap zone
-    Zone = 32, ///< the snap zone's UUID the window occupies
-    IsTiled = 33, ///< managed by a tiling-family engine — autotile or scrolling (distinct from IsSnapped)
-    // ── Context placement-mode field [34] ────────────────────────────────
-    Mode = 34, ///< context — current placement mode (snapping / tiling / scrolling)
-    // ── Context tiling-environment field [35] ────────────────────────────
-    TiledWindowCount = 35, ///< context — tiled windows on this screen + desktop
-    // ── Window capability fields [36, 37] ────────────────────────────────
-    IsMovable = 36, ///< window can be moved
-    IsMaximizable = 37, ///< window can be maximized
-    // ── Context screen-orientation field [38] ────────────────────────────
-    ScreenOrientation = 38, ///< context — "portrait" / "landscape" of the resolving screen
-    // ── Context active-layout field [39] ─────────────────────────────────
-    ActiveLayout = 39, ///< context — the layout id currently resolved for the screen (snap UUID, "autotile:<algo>", or
-                       ///< "scrolling:")
-    // ── Context colour-scheme field [40] ─────────────────────────────────
-    ColorScheme = 40, ///< context — "light" / "dark" system colour scheme, session-wide
-    // ── Context screen-size fields [41, 43] ──────────────────────────────
-    ScreenWidth = 41, ///< context — the resolving screen's width in device pixels
-    ScreenHeight = 42, ///< context — the resolving screen's height in device pixels
-    ScreenAspectRatio = 43, ///< context — the resolving screen's nearest common aspect ratio ("16:9", "32:9", …)
+    // ── Window capability fields [30, 31] ────────────────────────────────
+    IsMovable = 30, ///< window can be moved
+    IsMaximizable = 31, ///< window can be maximized
+    // ── Context screen-orientation field [32] ────────────────────────────
+    ScreenOrientation = 32, ///< context: "portrait" / "landscape" of the resolving screen
+    // ── Context colour-scheme field [33] ─────────────────────────────────
+    ColorScheme = 33, ///< context: "light" / "dark" system colour scheme, session-wide
+    // ── Context screen-size fields [34, 36] ──────────────────────────────
+    ScreenWidth = 34, ///< context: the resolving screen's width in device pixels
+    ScreenHeight = 35, ///< context: the resolving screen's height in device pixels
+    ScreenAspectRatio = 36, ///< context: the resolving screen's nearest common aspect ratio ("16:9", "32:9", …)
 };
 
-/// The number of distinct `Field` enumerators. `Field` is a contiguous range
-/// `[0, FieldCount)`; bump this whenever an enumerator is added — round-trip
-/// tests iterate the range using it as the upper bound.
-inline constexpr int FieldCount = static_cast<int>(Field::ScreenAspectRatio) + 1;
+/// The number of built-in `Field` enumerators. The built-in fields are the
+/// contiguous range `[0, BuiltinFieldCount)`. Bump this whenever an enumerator
+/// is added. Registered fields are not counted: see @ref allFields.
+inline constexpr int BuiltinFieldCount = static_cast<int>(Field::ScreenAspectRatio) + 1;
 
-/// The closed wire vocabulary of `Field::Mode` — the placement mode a window
-/// is in, or that a context resolves to. Every in-tree producer stamps the
-/// query THROUGH these constants: the zones-layer context resolvers
-/// (`resolveContextTilingParams` / `resolveContextScrollingParams`), the
-/// daemon's window-tracking query stamp, and the effect's own window query and
-/// its scrolling re-stamp. So a rename here really is one edit, which is the
-/// point — a hand-repeated literal that drifts produces a leaf that silently
-/// never matches rather than anything that fails. Mirrors how the action-param
-/// token namespaces (`InsertPositionToken`, `ColumnPlacementToken`, …)
-/// centralize theirs.
-///
-/// DELIBERATELY DISTINCT from the engine-mode ACTION vocabulary that
-/// `SetEngineMode` / `DisableEngine` carry (`engineModeOptions()` in the
-/// private ruleaction_builtins_p.h), which spells the middle value
-/// **"autotile"**. The action names the ENGINE; this field names the placement
-/// mode a window is IN. The two must not be unified or cross-referenced: a
-/// `Mode` match leaf authored with "autotile" silently never matches, and that
-/// is the trap keeping them as two independent vocabularies avoids.
-///
-/// A `Mode` leaf is still validated as a free string at load — the match
-/// language has no per-field vocabulary check — so these constants are the
-/// spelling contract, not an enforcement point. An unrecognised token simply
-/// never equals a stamped mode.
-namespace ModeToken {
-inline constexpr QLatin1StringView Snapping{"snapping"};
-inline constexpr QLatin1StringView Tiling{"tiling"}; ///< autotile OR scrolling-engine tiling
-inline constexpr QLatin1StringView Scrolling{"scrolling"};
-} // namespace ModeToken
-
-/// The complete `Field::Mode` vocabulary, for callers that validate or
-/// enumerate it (a settings picker, a boundary check on a hand-edited value).
-/// An empty mode is NOT in this set and is not a token: it means the window has
-/// no placement mode (it is floating), which no leaf here can express.
-inline constexpr QLatin1StringView kModeTokens[] = {
-    ModeToken::Snapping,
-    ModeToken::Tiling,
-    ModeToken::Scrolling,
-};
+/// The lowest id of a registered field. A consumer picks the ids of its fields
+/// at or above it, so that they cannot collide with a built-in field that a
+/// later version of this library adds. FieldRegistry refuses an id below it.
+inline constexpr int FirstRegisteredField = 1024;
 
 /// One entry of the `Field::ScreenAspectRatio` vocabulary: the token a rule
 /// compares against and the width-over-height ratio it stands for.
@@ -182,29 +144,30 @@ inline QString orientationTokenFor(int width, int height)
 }
 
 // ── Field descriptor table ──────────────────────────────────────────────────
-// Single source of truth for every field's wire string, value-kind, and
-// source classification. Adding a new field: append an enum value above,
-// bump FieldCount, and add one row here — the classifier functions below
-// derive everything from this table.
+// Single source of truth for every built-in field's wire string, value-kind,
+// and source classification. Adding a built-in field: append an enum value
+// above, bump BuiltinFieldCount, and add one row here. A registered field
+// carries the same data in its FieldDefinition (FieldRegistry.h). The
+// classifier functions below answer for both.
 
 /// Value-kind of a field's payload in a WindowQuery.
 enum class FieldType : int {
     String, ///< QString-valued (operators: Equals/Contains/StartsWith/EndsWith/Regex)
     Bool, ///< bool-valued (operator: Equals)
     Int, ///< int-valued (operators: Equals/GreaterThan/LessThan)
-    Enum, ///< enum-as-int (WindowType) — Equals only
+    Enum, ///< enum-as-int (WindowType), Equals only
 };
 
 /// Whether a field is a window property or a context attribute.
 enum class FieldSource : int {
     Window, ///< absent during windowless context queries
     Context, ///< resolvable during a windowless context query (screen / desktop /
-             ///< activity / mode / screen orientation / active layout / colour scheme /
-             ///< aspect ratio are always set; tiledWindowCount and the screen width and
-             ///< height are optional and absent when unknown)
+             ///< activity / screen orientation / colour scheme / aspect ratio are
+             ///< always set; the screen width and height are optional and absent
+             ///< when unknown)
 };
 
-/// Compile-time descriptor for one Field.
+/// Compile-time descriptor for one built-in Field.
 struct FieldDescriptor
 {
     Field field;
@@ -213,7 +176,7 @@ struct FieldDescriptor
     FieldSource source;
 };
 
-/// The master field table — indexed by `static_cast<int>(field)`.
+/// The built-in field table, indexed by `static_cast<int>(field)`.
 inline constexpr FieldDescriptor kFieldTable[] = {
     // [0, 29] — Generic window properties
     {Field::AppId, QLatin1StringView("appId"), FieldType::String, FieldSource::Window},
@@ -246,32 +209,11 @@ inline constexpr FieldDescriptor kFieldTable[] = {
     {Field::PositionX, QLatin1StringView("positionX"), FieldType::Int, FieldSource::Window},
     {Field::PositionY, QLatin1StringView("positionY"), FieldType::Int, FieldSource::Window},
     {Field::CaptionNormal, QLatin1StringView("captionNormal"), FieldType::String, FieldSource::Window},
-    // [30, 33] — placement extension fields
-    {Field::IsFloating, QLatin1StringView("isFloating"), FieldType::Bool, FieldSource::Window},
-    {Field::IsSnapped, QLatin1StringView("isSnapped"), FieldType::Bool, FieldSource::Window},
-    {Field::Zone, QLatin1StringView("zone"), FieldType::String, FieldSource::Window},
-    {Field::IsTiled, QLatin1StringView("isTiled"), FieldType::Bool, FieldSource::Window},
-    // [34] — Context placement-mode field. String-valued (the `ModeToken`
-    // vocabulary above) so an `Equals` leaf compares the
-    // token directly, and Context-sourced so it is present during windowless
-    // context resolution — which is what lets a per-mode rule participate in
-    // the gap cascade and pass the context-action compatibility check.
-    // The effect-side WINDOW query re-stamps ModeToken::Scrolling for tiled
-    // windows on scrolling-engine screens (the effect's rule query), so
-    // the token matches on both the context and window resolution paths.
-    {Field::Mode, QLatin1StringView("mode"), FieldType::String, FieldSource::Context},
-    // [35] — Tiled-window count for the screen + desktop being resolved. Int-
-    // valued (Equals / GreaterThan / LessThan) and Context-sourced so it is
-    // present during windowless context resolution — which is what lets a
-    // "switch algorithm when a second window opens" rule participate in the
-    // tiling-algorithm slot of the assignment cascade. Absent (predicate
-    // false) when the resolving screen is not actively tiling.
-    {Field::TiledWindowCount, QLatin1StringView("tiledWindowCount"), FieldType::Int, FieldSource::Context},
-    // [36, 37] — Window capability flags (can the window be moved / maximized).
+    // [30, 31] — Window capability flags (can the window be moved / maximized).
     // Window-sourced like IsResizable, so inert during windowless context queries.
     {Field::IsMovable, QLatin1StringView("isMovable"), FieldType::Bool, FieldSource::Window},
     {Field::IsMaximizable, QLatin1StringView("isMaximizable"), FieldType::Bool, FieldSource::Window},
-    // [38] — Screen orientation ("portrait" / "landscape") of the screen being
+    // [32] — Screen orientation ("portrait" / "landscape") of the screen being
     // resolved. String-valued (Equals against the token) and Context-sourced so
     // it is present during windowless context resolution — which lets an
     // orientation rule drive the per-context overrides (gaps, lock, overlay,
@@ -293,14 +235,7 @@ inline constexpr FieldDescriptor kFieldTable[] = {
     // inversion does not reach them; any other evaluator of an unstamped query
     // (the settings and editor processes wire no provider) still sees it.
     {Field::ScreenOrientation, QLatin1StringView("screenOrientation"), FieldType::String, FieldSource::Context},
-    // [39] — The layout id currently resolved for the screen (snap UUID,
-    // "autotile:<algo>", or the bare "scrolling:" sentinel). String-valued (Equals against the id) and Context-
-    // sourced. Populated by the five daemon-facing resolvers (gap, lock,
-    // overlay, tiling-params, scrolling-params), NOT the assignment cascade —
-    // reading the active layout while resolving it would recurse. Empty
-    // (predicate false) where unpopulated.
-    {Field::ActiveLayout, QLatin1StringView("activeLayout"), FieldType::String, FieldSource::Context},
-    // [40] — The system colour scheme, "light" / "dark". String-valued (Equals
+    // [33] — The system colour scheme, "light" / "dark". String-valued (Equals
     // against the token) and Context-sourced so a scheme rule can drive the
     // per-context override slots — a darker overlay at night, thicker gaps in
     // a light setup — and the layout/algorithm assignment, which stamps it.
@@ -317,7 +252,7 @@ inline constexpr FieldDescriptor kFieldTable[] = {
     // wired, with the same present-but-empty caveat orientation carries: a
     // positive leaf is false there, a negated leaf matches.
     {Field::ColorScheme, QLatin1StringView("colorScheme"), FieldType::String, FieldSource::Context},
-    // [41, 43] — The size of the screen being resolved, so one monitor can
+    // [34, 36] — The size of the screen being resolved, so one monitor can
     // resolve differently at different resolutions (a super-ultrawide whose
     // split mode halves its width, for one). Width and height are in
     // DEVICE pixels, the output's mode as the display settings report it, not
@@ -345,32 +280,12 @@ inline constexpr FieldDescriptor kFieldTable[] = {
     {Field::ScreenHeight, QLatin1StringView("screenHeight"), FieldType::Int, FieldSource::Context},
     {Field::ScreenAspectRatio, QLatin1StringView("screenAspectRatio"), FieldType::String, FieldSource::Context},
 };
-static_assert(sizeof(kFieldTable) / sizeof(kFieldTable[0]) == static_cast<unsigned>(FieldCount),
-              "kFieldTable must have one entry per Field");
-
-/// Every Window-sourced field, derived from the table so a new field can never
-/// silently miss it. This is the exclusion set the windowless context
-/// resolvers pass to MatchExpression::negatesAnyField — an absent window field
-/// makes a positive leaf inert (false, by design) but makes a NEGATED leaf
-/// match unconditionally, so a context resolver must refuse rules that negate
-/// any of these.
-inline const QSet<Field>& windowSourcedFields()
-{
-    static const QSet<Field> fields = [] {
-        QSet<Field> out;
-        for (const FieldDescriptor& d : kFieldTable) {
-            if (d.source == FieldSource::Window) {
-                out.insert(d.field);
-            }
-        }
-        return out;
-    }();
-    return fields;
-}
+static_assert(sizeof(kFieldTable) / sizeof(kFieldTable[0]) == static_cast<unsigned>(BuiltinFieldCount),
+              "kFieldTable must have one entry per built-in Field");
 
 consteval bool verifyFieldTableOrder()
 {
-    for (int i = 0; i < FieldCount; ++i) {
+    for (int i = 0; i < BuiltinFieldCount; ++i) {
         if (static_cast<int>(kFieldTable[i].field) != i)
             return false;
     }
@@ -378,63 +293,12 @@ consteval bool verifyFieldTableOrder()
 }
 static_assert(verifyFieldTableOrder(), "kFieldTable entries must be in Field enum order");
 
-// ── Classifier functions (table-derived) ────────────────────────────────────
-
-/// Canonical lowercase wire string for a Field.
-inline QString fieldToString(Field field)
+/// True if @p field is one of the built-in enumerators.
+constexpr bool isBuiltinField(Field field)
 {
     const int idx = static_cast<int>(field);
-    if (idx >= 0 && idx < FieldCount) {
-        return QString(kFieldTable[idx].wire);
-    }
-    return QStringLiteral("appId");
+    return idx >= 0 && idx < BuiltinFieldCount;
 }
-
-/// Strict parse: an unknown token returns nullopt so the loader can drop the
-/// malformed predicate rather than silently coercing typos to a default.
-inline std::optional<Field> fieldFromString(QStringView s)
-{
-    for (const auto& d : kFieldTable) {
-        if (s.compare(d.wire, Qt::CaseInsensitive) == 0) {
-            return d.field;
-        }
-    }
-    return std::nullopt;
-}
-
-/// True if @p field carries a string value (the four string operators and
-/// Regex apply to these; numeric/bool fields do not).
-inline bool fieldIsString(Field field)
-{
-    const int idx = static_cast<int>(field);
-    return idx >= 0 && idx < FieldCount && kFieldTable[idx].type == FieldType::String;
-}
-
-/// True if @p field carries a numeric value.
-inline bool fieldIsNumeric(Field field)
-{
-    const int idx = static_cast<int>(field);
-    return idx >= 0 && idx < FieldCount && kFieldTable[idx].type == FieldType::Int;
-}
-
-/// True if @p field carries a boolean value (window-state flags).
-inline bool fieldIsBool(Field field)
-{
-    const int idx = static_cast<int>(field);
-    return idx >= 0 && idx < FieldCount && kFieldTable[idx].type == FieldType::Bool;
-}
-
-/// True if @p field describes the **context** a window appears in (screen /
-/// virtual desktop / activity / placement mode / tiled-window count / screen
-/// orientation / active layout / colour scheme / screen width, height and
-/// aspect ratio) rather than a property of the window itself.
-inline bool fieldIsContext(Field field)
-{
-    const int idx = static_cast<int>(field);
-    return idx >= 0 && idx < FieldCount && kFieldTable[idx].source == FieldSource::Context;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 
 /// Match operators. Not every operator is valid against every field —
 /// validity is enforced by Predicate::isValid(), not the parser.
@@ -497,5 +361,59 @@ inline std::optional<Operator> operatorFromString(QStringView s)
     }
     return std::nullopt;
 }
+
+// ── Classifier functions (built-in table and FieldRegistry) ─────────────────
+// Each answers for a built-in field from kFieldTable and for a registered field
+// from its FieldDefinition. A field id that is neither is unknown: it has no
+// wire string, no value kind and no source.
+
+/// Canonical wire string for a Field. Empty for an unknown field.
+PHOSPHORRULES_EXPORT QString fieldToString(Field field);
+
+/// Strict parse, case-insensitive, of a built-in or registered field. An
+/// unknown token returns nullopt.
+PHOSPHORRULES_EXPORT std::optional<Field> fieldFromString(QStringView s);
+
+/// The value kind of @p field, or nullopt for an unknown field.
+PHOSPHORRULES_EXPORT std::optional<FieldType> fieldType(Field field);
+
+/// True if @p field carries a string value (the four string operators and
+/// Regex apply to these; numeric/bool fields do not).
+PHOSPHORRULES_EXPORT bool fieldIsString(Field field);
+
+/// True if @p field carries a numeric value.
+PHOSPHORRULES_EXPORT bool fieldIsNumeric(Field field);
+
+/// True if @p field carries a boolean value (window-state flags).
+PHOSPHORRULES_EXPORT bool fieldIsBool(Field field);
+
+/// True if @p field describes the **context** a window appears in (screen /
+/// virtual desktop / activity / screen orientation / colour scheme / screen
+/// width, height and aspect ratio, and every registered context field) rather
+/// than a property of the window itself.
+PHOSPHORRULES_EXPORT bool fieldIsContext(Field field);
+
+/// True if @p field is a built-in field or a registered one.
+PHOSPHORRULES_EXPORT bool fieldIsKnown(Field field);
+
+/// The operators that a leaf on @p field can use: the registered field's own
+/// list, or the operators of its value kind (see FieldType), with
+/// AppIdMatches for AppId alone. Empty for an unknown field.
+PHOSPHORRULES_EXPORT QList<Operator> operatorsFor(Field field);
+
+/// Every built-in field, then every registered field in id order. A picker
+/// that lists the fields iterates this.
+PHOSPHORRULES_EXPORT QList<Field> allFields();
+
+/// Every Window-sourced field, built-in and registered, derived from the
+/// table and the registry so a new field can never silently miss it. This is
+/// the exclusion set the windowless context resolvers pass to
+/// MatchExpression::negatesAnyField: an absent window field makes a positive
+/// leaf inert (false, by design) but makes a NEGATED leaf match
+/// unconditionally, so a context resolver must refuse rules that negate any of
+/// these.
+/// The set is the registry's own (FieldRegistry::windowSourcedFields): it
+/// changes when a field is registered or unregistered.
+PHOSPHORRULES_EXPORT const QSet<Field>& windowSourcedFields();
 
 } // namespace PhosphorRules

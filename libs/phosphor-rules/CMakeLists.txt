@@ -17,7 +17,7 @@
 
 cmake_minimum_required(VERSION 3.16)
 
-set(PHOSPHORRULES_VERSION "0.2.0")
+set(PHOSPHORRULES_VERSION "0.3.0")
 
 # The Qt floor this library requires AND advertises in its generated
 # PhosphorRulesConfig.cmake. Taken from the top-level QT_MIN_VERSION when built in-tree so
@@ -78,6 +78,7 @@ endif()
 set(phosphorrules_public_HDRS
     include/PhosphorRules/PhosphorRules.h
     include/PhosphorRules/MatchTypes.h
+    include/PhosphorRules/FieldRegistry.h
     include/PhosphorRules/WindowQuery.h
     include/PhosphorRules/MatchExpression.h
     include/PhosphorRules/RuleAction.h
@@ -95,6 +96,8 @@ set(phosphorrules_public_HDRS
 set(phosphorrules_SRCS
     src/rulelogging.h
     src/rulelogging.cpp
+    src/fieldregistry.cpp
+    src/windowquery.cpp
     src/matchexpression.cpp
     src/ruleaction.cpp
     src/rule.cpp

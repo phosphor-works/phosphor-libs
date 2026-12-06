@@ -26,6 +26,7 @@ private Q_SLOTS:
     void initTestCase()
     {
         TestVocabulary::registerTestVocabulary();
+        TestVocabulary::registerTestFields();
     }
 
     // ── Revision counter ──
@@ -164,7 +165,7 @@ private Q_SLOTS:
         // in test_ruleaction; this pins the multi-action container shape).
         RuleSet set;
         set.addRule(makeRule(QStringLiteral("appearance"), 500,
-                             MatchExpression::makeLeaf(Field::Mode, Operator::Equals, QStringLiteral("tiling")),
+                             MatchExpression::makeLeaf(TestField::Stage, Operator::Equals, QStringLiteral("live")),
                              {borderWidth(3), borderColor(QStringLiteral("#ff0000ff")),
                               borderColorInactive(QStringLiteral("#8000ff00")), innerGap(12)}));
 

@@ -45,6 +45,14 @@ namespace PhosphorRules {
  * An empty `All{}` is the **always-true catch-all** — the migrated provider
  * default. An empty `Any{}` / `None{}` are always-false / always-true
  * respectively, following the standard fold identities.
+ *
+ * **Opaque leaves.** A leaf whose field the process does not know (neither a
+ * built-in field nor a registered one, see FieldRegistry) loads as an
+ * *opaque* leaf: it keeps its JSON object and toJson() writes it back
+ * unchanged, so a process that registers only part of a vocabulary cannot
+ * delete the rest from the file. The process cannot evaluate such a leaf, and
+ * a negation over it would match everything, so an expression that holds an
+ * opaque leaf anywhere never matches (see @ref hasOpaqueLeaf).
  */
 class PHOSPHORRULES_EXPORT MatchExpression
 {
@@ -94,7 +102,28 @@ public:
         return m_kind == Kind::Leaf;
     }
 
-    /// Leaf accessor — only meaningful when `isLeaf()`.
+    /// True if this is an opaque leaf: a leaf on a field that the process
+    /// does not know. Its predicate() names no field (an id of -1),
+    /// opaqueJson() holds the leaf.
+    bool isOpaque() const
+    {
+        return m_kind == Kind::Leaf && !m_opaque.isEmpty();
+    }
+
+    /// The JSON object of an opaque leaf, as it was loaded. Empty otherwise.
+    const QJsonObject& opaqueJson() const
+    {
+        return m_opaque;
+    }
+
+    /// True if this expression is an opaque leaf or holds one at any depth.
+    /// Such an expression never matches.
+    bool hasOpaqueLeaf() const
+    {
+        return m_hasOpaque;
+    }
+
+    /// Leaf accessor — only meaningful when `isLeaf()` and not `isOpaque()`.
     const Predicate& predicate() const
     {
         return m_predicate;
@@ -113,8 +142,9 @@ public:
     }
 
     /// True if this expression references only context fields (ScreenId /
-    /// VirtualDesktop / Activity / Mode / TiledWindowCount) — i.e. a windowless
-    /// context rule. An empty catch-all is context-only by this definition.
+    /// VirtualDesktop / Activity / any registered context field) — i.e. a
+    /// windowless context rule. An empty catch-all is context-only by this
+    /// definition. An opaque leaf is not.
     bool isContextOnly() const;
 
     /// True if any leaf predicate anywhere in the tree (including inside
@@ -145,7 +175,8 @@ public:
      * @brief Evaluate this expression against @p query.
      *
      * A leaf predicate over an absent window field evaluates `false`.
-     * Composites fold per their kind. The empty `All{}` returns `true`.
+     * Composites fold per their kind. The empty `All{}` returns `true`. An
+     * expression that holds an opaque leaf returns `false`.
      *
      * Reentrant, but **not** safe to call concurrently on copies that share a
      * `Regex` leaf — see the class-level thread-safety note. Callers must
@@ -154,8 +185,9 @@ public:
     bool evaluate(const WindowQuery& query) const;
 
     /// True if this expression is structurally well-formed: every leaf has a
-    /// field/operator combination that can actually match (a string operator
-    /// on a numeric field is rejected), and `Regex` patterns compile.
+    /// field/operator combination that can actually match (an operator outside
+    /// operatorsFor(field) is rejected), and `Regex` patterns compile. An
+    /// opaque leaf is valid: the process cannot check it.
     bool isValid() const;
 
     QJsonObject toJson() const;
@@ -184,6 +216,10 @@ private:
     Kind m_kind = Kind::All;
     Predicate m_predicate;
     QList<MatchExpression> m_children;
+    QJsonObject m_opaque; ///< the loaded JSON of an opaque leaf; empty otherwise
+    bool m_hasOpaque = false; ///< this node is or holds an opaque leaf
+
+    static MatchExpression makeComposite(Kind kind, const QList<MatchExpression>& children);
 
     // Eagerly compiled regex for a `Regex` leaf — built once by ensureRegex()
     // at construction / load time, never mutated by evaluate(). `shared_ptr`

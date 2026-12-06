@@ -8,6 +8,8 @@
 #include <QJsonArray>
 #include <QJsonValue>
 
+#include <algorithm>
+
 #include <cmath>
 #include <limits>
 
@@ -25,30 +27,6 @@ constexpr QLatin1StringView kKeyValue{"value"};
 constexpr QLatin1StringView kKeyAll{"all"};
 constexpr QLatin1StringView kKeyAny{"any"};
 constexpr QLatin1StringView kKeyNone{"none"};
-
-/// True if @p op is a string-only operator (substring family + Regex).
-bool operatorIsStringOnly(Operator op)
-{
-    switch (op) {
-    case Operator::Contains:
-    case Operator::StartsWith:
-    case Operator::EndsWith:
-    case Operator::Regex:
-        return true;
-    case Operator::Equals:
-    case Operator::AppIdMatches:
-    case Operator::GreaterThan:
-    case Operator::LessThan:
-        return false;
-    }
-    return false;
-}
-
-/// True if @p op is a numeric-comparison operator.
-bool operatorIsNumeric(Operator op)
-{
-    return op == Operator::GreaterThan || op == Operator::LessThan;
-}
 
 /// String comparison honouring the operator family. Case-insensitive
 /// throughout, matching the design's string-match contract.
@@ -94,28 +72,30 @@ MatchExpression MatchExpression::makeLeaf(Field field, Operator op, const QVaria
     return makeLeaf(Predicate{field, op, value});
 }
 
-MatchExpression MatchExpression::makeAll(const QList<MatchExpression>& children)
+MatchExpression MatchExpression::makeComposite(Kind kind, const QList<MatchExpression>& children)
 {
     MatchExpression expr;
-    expr.m_kind = Kind::All;
+    expr.m_kind = kind;
     expr.m_children = children;
+    expr.m_hasOpaque = std::any_of(children.cbegin(), children.cend(), [](const MatchExpression& child) {
+        return child.m_hasOpaque;
+    });
     return expr;
+}
+
+MatchExpression MatchExpression::makeAll(const QList<MatchExpression>& children)
+{
+    return makeComposite(Kind::All, children);
 }
 
 MatchExpression MatchExpression::makeAny(const QList<MatchExpression>& children)
 {
-    MatchExpression expr;
-    expr.m_kind = Kind::Any;
-    expr.m_children = children;
-    return expr;
+    return makeComposite(Kind::Any, children);
 }
 
 MatchExpression MatchExpression::makeNone(const QList<MatchExpression>& children)
 {
-    MatchExpression expr;
-    expr.m_kind = Kind::None;
-    expr.m_children = children;
-    return expr;
+    return makeComposite(Kind::None, children);
 }
 
 // ── Introspection ───────────────────────────────────────────────────────
@@ -123,10 +103,9 @@ MatchExpression MatchExpression::makeNone(const QList<MatchExpression>& children
 bool MatchExpression::isContextOnly() const
 {
     if (m_kind == Kind::Leaf) {
-        // Table-derived so a new context field (e.g. TiledWindowCount) is
-        // classified automatically — a hand-maintained switch here silently
-        // omits new enumerators because its `default` arm suppresses -Wswitch.
-        return fieldIsContext(m_predicate.field);
+        // Table- and registry-derived so a new context field is classified
+        // automatically. An opaque leaf's source is unknown: not context-only.
+        return !isOpaque() && fieldIsContext(m_predicate.field);
     }
     // A composite is context-only iff every child is context-only AND the
     // composite carries at least one child. An empty `Any{}` is always-false
@@ -153,7 +132,7 @@ bool MatchExpression::isContextOnly() const
 bool MatchExpression::referencesAnyField(const QSet<Field>& fields) const
 {
     if (m_kind == Kind::Leaf) {
-        return fields.contains(m_predicate.field);
+        return !isOpaque() && fields.contains(m_predicate.field);
     }
     // Recurse through every child regardless of composite kind — a field
     // mentioned inside a `none{}` negation still counts as "the rule talks
@@ -210,31 +189,28 @@ bool MatchExpression::isValid() const
         }
         return true;
     }
+    if (isOpaque()) {
+        return true;
+    }
 
     const Field field = m_predicate.field;
     const Operator op = m_predicate.op;
 
-    // AppIdMatches only applies to AppId.
-    if (op == Operator::AppIdMatches && field != Field::AppId) {
+    // The field must be known, and the operator one that its definition or
+    // its value kind allows (AppIdMatches on AppId alone, the string
+    // operators on string fields, the numeric comparisons on Int fields).
+    if (!operatorsFor(field).contains(op)) {
         return false;
     }
-    // String operators require a string field.
-    if (operatorIsStringOnly(op) && !fieldIsString(field)) {
-        return false;
-    }
-    // A context string field (Mode / ScreenId / Activity) with an empty `Equals`
-    // value matches a window whose context value is empty — e.g. `Mode Equals ""`
-    // matches every FLOATING window (a floating window carries an empty mode).
-    // That is never an authored rule (the pickers only offer real values), so
+    // A context string field (ScreenId / Activity / a registered one) with an
+    // empty `Equals` value matches every query whose context value is empty,
+    // e.g. every query with no activity, or every query of a registered field
+    // whose empty default means "unknown". That is never an authored rule (the pickers only offer real values), so
     // reject it rather than let a hand-edited or corrupt store silently match
     // everything in that empty-context state. (The Contains/StartsWith/EndsWith/
     // Regex branches already reject empty patterns for the same reason.)
     if (op == Operator::Equals && fieldIsContext(field) && fieldIsString(field)
         && m_predicate.value.toString().isEmpty()) {
-        return false;
-    }
-    // Numeric comparisons require a numeric field.
-    if (operatorIsNumeric(op) && !fieldIsNumeric(field)) {
         return false;
     }
     // A Regex pattern must compile. The program was compiled eagerly by
@@ -339,6 +315,11 @@ bool MatchExpression::isValid() const
 
 bool MatchExpression::evaluate(const WindowQuery& query) const
 {
+    // The process cannot evaluate an opaque leaf, and a None{} over it would
+    // match everything, so the whole expression never matches.
+    if (m_hasOpaque) {
+        return false;
+    }
     switch (m_kind) {
     case Kind::Leaf:
         return evaluateLeaf(query);
@@ -414,8 +395,8 @@ bool MatchExpression::evaluateLeaf(const WindowQuery& query) const
         }
     }
 
-    // ── WindowType — compared by its underlying int (Equals only) ──
-    if (m_predicate.field == Field::WindowType) {
+    // ── Enum fields (WindowType) — compared by the underlying int (Equals only) ──
+    if (fieldType(m_predicate.field) == FieldType::Enum) {
         if (op != Operator::Equals) {
             return false;
         }
@@ -445,6 +426,9 @@ bool MatchExpression::evaluateLeaf(const WindowQuery& query) const
 
 QJsonObject MatchExpression::toJson() const
 {
+    if (isOpaque()) {
+        return m_opaque;
+    }
     QJsonObject o;
     switch (m_kind) {
     case Kind::Leaf:
@@ -549,6 +533,23 @@ std::optional<MatchExpression> MatchExpression::fromJsonAtDepth(const QJsonObjec
     // Leaf — must carry a valid field + operator.
     const auto field = fieldFromString(obj.value(kKeyField).toString());
     const auto op = operatorFromString(obj.value(kKeyOp).toString());
+    // A field that this process does not know, with a known operator and a
+    // value, is the field of a vocabulary that the process did not register.
+    // Keep the leaf as it is, so a save writes it back, and let the expression
+    // never match here (see the class doc).
+    if (!field && op && obj.value(kKeyField).isString() && !obj.value(kKeyField).toString().isEmpty()
+        && obj.contains(kKeyValue)) {
+        qCWarning(lcRule) << "Leaf match predicate names a field that is not registered — keeping it, it never"
+                             " matches in this process. field:"
+                          << obj.value(kKeyField).toString();
+        MatchExpression opaque;
+        opaque.m_kind = Kind::Leaf;
+        opaque.m_opaque = obj;
+        opaque.m_hasOpaque = true;
+        // No field id: a caller that reads predicate() anyway matches no field.
+        opaque.m_predicate.field = static_cast<Field>(-1);
+        return opaque;
+    }
     if (!field || !op) {
         qCWarning(lcRule) << "Leaf match predicate has an unknown field/operator — dropping expression. field:"
                           << obj.value(kKeyField).toString() << "op:" << obj.value(kKeyOp).toString();
@@ -579,7 +580,7 @@ bool MatchExpression::operator==(const MatchExpression& other) const
         return false;
     }
     if (m_kind == Kind::Leaf) {
-        return m_predicate == other.m_predicate;
+        return m_opaque == other.m_opaque && m_predicate == other.m_predicate;
     }
     return m_children == other.m_children;
 }
