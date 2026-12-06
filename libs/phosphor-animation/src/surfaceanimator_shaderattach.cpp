@@ -15,9 +15,6 @@
 #include <QStack>
 #include <QUrl>
 #include <QVector4D>
-#include <private/qquickhoverhandler_p.h>
-#include <private/qquickshadereffectsource_p.h>
-#include <private/qquicksinglepointhandler_p.h>
 
 #include <memory>
 
@@ -74,8 +71,7 @@ namespace detail {
 ///     clip-space travel for their MVP translation, and by fragment
 ///     shaders (broken-glass, morph) that use `anchorRemap` to convert
 ///     surface-UV back to anchor-space.
-void syncShaderGeometryNow(QQuickItem* anchor, PhosphorRendering::ShaderEffect* shaderItem,
-                           QQuickShaderEffectSource* shaderSource,
+void syncShaderGeometryNow(QQuickItem* anchor, PhosphorRendering::ShaderEffect* shaderItem, QQuickItem* shaderSource,
                            PhosphorAnimationShaders::AnimationShaderEffect::FboExtentKind extent)
 {
     if (!anchor || !shaderItem) {
@@ -391,14 +387,14 @@ QList<QPointer<QQuickItem>> hideAnchorSiblings(QQuickItem* shaderAnchor, QQuickI
         if (sibling == shaderAnchor || sibling == shaderItem || sibling == shaderSource) {
             continue;
         }
-        // Never hide capture plumbing. A QQuickShaderEffectSource sibling
+        // Never hide capture plumbing. A ShaderEffectSource sibling
         // (e.g. the decoration host's card snapshot feeding the anchor's
         // uTexture0) is parked off-screen and draws nothing user-visible,
         // but setVisible(false) suppresses its updatePaintNode and therefore
         // its FBO render — the anchor would then sample a frozen (or, on a
         // fresh show, empty) texture for the whole leg. Hiding it also buys
         // nothing: it is not a decorator drawing a second visible copy.
-        if (qobject_cast<QQuickShaderEffectSource*>(sibling)) {
+        if (isCaptureSource(sibling)) {
             continue;
         }
         if (sibling->isVisible()) {
@@ -549,7 +545,7 @@ ShaderAttachResult attachShaderToAnchor(QQuickItem* target,
                                          << " explicit=" << foundExplicitAnchor << " size=" << shaderAnchor->width()
                                          << "x" << shaderAnchor->height();
 
-    // Render the anchor into a separate FBO via QQuickShaderEffectSource;
+    // Render the anchor into a separate FBO via a Qt Quick ShaderEffectSource;
     // the ShaderEffect samples that FBO as uTexture0. The separate FBO
     // is what sidesteps the "Texture used with different accesses within
     // the same pass" Vulkan validation: the source FBO render and the
@@ -578,11 +574,11 @@ ShaderAttachResult attachShaderToAnchor(QQuickItem* target,
     // hideSource=true keeps the anchor out of the regular scene render
     // path while still feeding its content to the FBO.
     //
-    // Width/Height MUST be non-zero — Qt's QQuickShaderEffectSource
+    // Width/Height MUST be non-zero — Qt's ShaderEffectSource
     // skips updatePaintNode (and the FBO render along with it) at 0×0,
     // leaving uTexture0 unpopulated even with hideSource set.
     //
-    // Position is parked far off-screen. QQuickShaderEffectSource is
+    // Position is parked far off-screen. ShaderEffectSource is
     // itself a renderable item: its updatePaintNode returns a node that
     // composites the FBO at the source's geometry. If we placed it at
     // the anchor's coordinates, that composite would render the FBO
@@ -593,21 +589,14 @@ ShaderAttachResult attachShaderToAnchor(QQuickItem* target,
     // positioning leaves Qt's processing intact while the composite
     // node draws somewhere the user can't see.
     constexpr qreal kOffscreenCoord = -1.0e6;
-    QQuickShaderEffectSource* shaderSource = nullptr;
+    QQuickItem* shaderSource = nullptr;
     if (foundExplicitAnchor) {
         if (!shaderAnchor->parentItem()) {
             qCWarning(lcSurfaceAnimator) << "Explicit shader anchor" << shaderAnchor
                                          << "has no parent item; shader effect will sample its own ancestor";
         }
-        shaderSource =
-            new QQuickShaderEffectSource(shaderAnchor->parentItem() ? shaderAnchor->parentItem() : shaderAnchor);
-        shaderSource->setSourceItem(shaderAnchor);
-        shaderSource->setLive(true);
-        shaderSource->setHideSource(true);
-        shaderSource->setWidth(shaderAnchor->width());
-        shaderSource->setHeight(shaderAnchor->height());
-        shaderSource->setX(kOffscreenCoord);
-        shaderSource->setY(kOffscreenCoord);
+        shaderSource = createCaptureSource(
+            shaderAnchor, shaderAnchor->parentItem() ? shaderAnchor->parentItem() : shaderAnchor, kOffscreenCoord);
     }
 
     // Parent the ShaderEffect to the anchor's parent (sibling) so it
@@ -638,27 +627,10 @@ ShaderAttachResult attachShaderToAnchor(QQuickItem* target,
     // handler reports point coordinates in shader-item-local pixels,
     // which equals the shader's `iResolution`, so authors can use
     // `iMouse / iResolution` for normalised-UV math without per-runtime
-    // coordinate-system surprises.
-    auto* hoverHandler = new QQuickHoverHandler(shaderItem);
-    QPointer<PhosphorRendering::ShaderEffect> shaderItemForHover{shaderItem};
-    QObject::connect(hoverHandler, &QQuickSinglePointHandler::pointChanged, shaderItem,
-                     [shaderItemForHover, hoverHandler]() {
-                         if (!shaderItemForHover || !hoverHandler->isHovered()) {
-                             return;
-                         }
-                         shaderItemForHover->setIMouse(hoverHandler->point().position());
-                     });
-    QObject::connect(hoverHandler, &QQuickHoverHandler::hoveredChanged, shaderItem,
-                     [shaderItemForHover, hoverHandler]() {
-                         if (!shaderItemForHover || hoverHandler->isHovered()) {
-                             return;
-                         }
-                         // Cursor left the shader's bounding box — match
-                         // overlay's `(-1, -1)` off-region sentinel so
-                         // shader authors get one consistent "no cursor
-                         // here" signal across both runtimes.
-                         shaderItemForHover->setIMouse(QPointF(-1.0, -1.0));
-                     });
+    // coordinate-system surprises. When the cursor leaves the shader's
+    // bounding box it writes overlay's `(-1, -1)` off-region sentinel, so
+    // shader authors get one "no cursor here" signal across both runtimes.
+    createHoverTracker(shaderAnchor, shaderItem);
     // Initialise iTime to the leg's start value BEFORE the QQuickShaderEffect
     // can paint a frame. Show legs run iTime 0→1 (start at 0); hide legs run
     // 1→0 (start at 1). If we always initialised to 0.0 here, a hide leg's
@@ -739,8 +711,8 @@ ShaderAttachResult attachShaderToAnchor(QQuickItem* target,
     auto fboExtentKindPtr =
         std::make_shared<PhosphorAnimationShaders::AnimationShaderEffect::FboExtentKind>(effect.fboExtentKind);
     QPointer<PhosphorRendering::ShaderEffect> shaderItemPtr{shaderItem};
-    auto syncGeometry = [shaderItemPtr, shaderSourcePtr = QPointer<QQuickShaderEffectSource>(shaderSource),
-                         fboExtentKindPtr, anchorPtr = QPointer<QQuickItem>(shaderAnchor)]() {
+    auto syncGeometry = [shaderItemPtr, shaderSourcePtr = QPointer<QQuickItem>(shaderSource), fboExtentKindPtr,
+                         anchorPtr = QPointer<QQuickItem>(shaderAnchor)]() {
         syncShaderGeometryNow(anchorPtr.data(), shaderItemPtr.data(), shaderSourcePtr.data(), *fboExtentKindPtr);
     };
 

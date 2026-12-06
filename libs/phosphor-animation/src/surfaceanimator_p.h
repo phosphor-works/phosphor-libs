@@ -13,6 +13,7 @@
 #include <QList>
 #include <QLoggingCategory>
 #include <QObject>
+#include <QPointF>
 #include <QPointer>
 #include <QString>
 #include <QStringList>
@@ -27,7 +28,6 @@
 
 QT_BEGIN_NAMESPACE
 class QQuickItem;
-class QQuickShaderEffectSource;
 QT_END_NAMESPACE
 
 namespace PhosphorAnimation {
@@ -92,7 +92,9 @@ namespace detail {
 struct ShaderAttachResult
 {
     PhosphorRendering::ShaderEffect* shaderItem = nullptr;
-    QQuickShaderEffectSource* shaderSource = nullptr;
+    /// The Qt Quick ShaderEffectSource that captures the anchor. See
+    /// `createCaptureSource`.
+    QQuickItem* shaderSource = nullptr;
     QQuickItem* shaderAnchor = nullptr;
     bool foundExplicitAnchor = false;
     /// Anchor siblings whose `visible` we flipped to false for the leg.
@@ -128,9 +130,29 @@ QQuickItem* findShaderAnchorRecursive(QQuickItem* root);
 QList<QPointer<QQuickItem>> hideAnchorSiblings(QQuickItem* shaderAnchor, QQuickItem* shaderItem,
                                                QQuickItem* shaderSource, bool foundExplicitAnchor);
 
-void syncShaderGeometryNow(QQuickItem* anchor, PhosphorRendering::ShaderEffect* shaderItem,
-                           QQuickShaderEffectSource* shaderSource,
+void syncShaderGeometryNow(QQuickItem* anchor, PhosphorRendering::ShaderEffect* shaderItem, QQuickItem* shaderSource,
                            PhosphorAnimationShaders::AnimationShaderEffect::FboExtentKind extent);
+
+/// The Qt Quick items of a shader leg whose C++ classes are private Qt API
+/// (ShaderEffectSource, HoverHandler). surfaceanimator_quick.cpp makes them
+/// from QML in the engine of the anchor and drives them through their QML
+/// properties. Each `create` returns nullptr when no QML engine owns the
+/// anchor or one of its ancestors, and the leg then runs without that item.
+///
+/// The capture renders @p anchor live into its own texture and hides it from
+/// the scene, under @p parent at @p offscreenCoord, at the anchor's size.
+QQuickItem* createCaptureSource(QQuickItem* anchor, QQuickItem* parent, qreal offscreenCoord);
+/// A HoverHandler on @p shaderItem that writes the cursor to its iMouse, and
+/// (-1, -1) when the cursor leaves it.
+QObject* createHoverTracker(QQuickItem* anchor, PhosphorRendering::ShaderEffect* shaderItem);
+/// Sets `live` and `hideSource` of @p capture, which always change together.
+void setCaptureActive(QQuickItem* capture, bool active);
+void setCaptureSourceItem(QQuickItem* capture, QQuickItem* sourceItem);
+/// True for any Qt Quick ShaderEffectSource, the animator's or a consumer's.
+bool isCaptureSource(const QQuickItem* item);
+/// The iMouse value of the hover tracker on @p shaderItem: (-1, -1) when the
+/// cursor is not over it or it has no tracker.
+QPointF hoverTrackerPosition(const QQuickItem* shaderItem);
 
 ShaderAttachResult attachShaderToAnchor(QQuickItem* target,
                                         const PhosphorAnimationShaders::AnimationShaderEffect& effect,
@@ -188,7 +210,7 @@ public:
         std::unique_ptr<PhosphorAnimation::AnimatedValue<qreal>> scale;
         std::unique_ptr<PhosphorAnimation::AnimatedValue<qreal>> shaderTime;
         QPointer<PhosphorRendering::ShaderEffect> shaderItem;
-        QPointer<QQuickShaderEffectSource> shaderSource;
+        QPointer<QQuickItem> shaderSource;
         /// Anchor siblings flipped to invisible for the leg. Restored on
         /// teardown. QPointer auto-nulls if the QML scene tears down mid-
         /// flight.
@@ -232,7 +254,7 @@ public:
     struct PendingReuseShader
     {
         QPointer<PhosphorRendering::ShaderEffect> shaderItem;
-        QPointer<QQuickShaderEffectSource> shaderSource;
+        QPointer<QQuickItem> shaderSource;
         QPointer<QQuickItem> shaderAnchor;
         bool foundExplicitAnchor = false;
         QString shaderEffectId;

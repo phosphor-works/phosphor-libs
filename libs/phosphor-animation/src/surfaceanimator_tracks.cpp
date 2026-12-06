@@ -17,7 +17,6 @@
 #include <PhosphorLayer/Surface.h>
 
 #include <QQuickItem>
-#include <private/qquickshadereffectsource_p.h>
 
 #include <functional>
 #include <memory>
@@ -85,7 +84,7 @@ PhosphorAnimation::MotionSpec<qreal> buildSpec(const PhosphorAnimation::Profile&
 ///
 /// CRUCIALLY the parked items are made DORMANT — `setVisible(false)`
 /// on the shaderItem stops its prepare()/render() each frame, and
-/// `setLive(false)` on the QQuickShaderEffectSource stops its FBO
+/// `live: false` on the ShaderEffectSource stops its FBO
 /// refresh. Without this the parked items keep consuming a Qt RHI
 /// resource update batch per frame each (UBO upload + FBO render)
 /// for the rest of the surface's lifetime — across rapid toggling
@@ -93,7 +92,7 @@ PhosphorAnimation::MotionSpec<qreal> buildSpec(const PhosphorAnimation::Profile&
 /// reuse "fixed" the per-leg ShaderEffect creation. The dormant
 /// state contributes zero per-frame cost.
 ///
-/// `setHideSource(false)` is also restored so the original anchor
+/// `hideSource: false` is also restored so the original anchor
 /// renders normally during the idle phase between legs — without
 /// it, the anchor stays suppressed from the scene render path
 /// (because hideSource installs a QQuickItemLayer on the source)
@@ -122,7 +121,7 @@ void SurfaceAnimator::Private::teardownShaderLeg(PhosphorLayer::Surface* surface
     // load-bearing: the restore loop below calls setVisible(true), which fires
     // visibleChanged synchronously, and a consumer handler can re-enter with a
     // fresh beginShow. That nested runLeg's hideAnchorSiblings walk skips
-    // QQuickShaderEffectSources and its own pair but NOT a foreign
+    // ShaderEffectSources and its own pair but NOT a foreign
     // ShaderEffect — so a still-visible shaderItem would be recorded as a
     // decorator sibling and later re-shown by the nested leg's own teardown,
     // waking a parked tower back into per-frame RHI work (and rendering a
@@ -131,8 +130,7 @@ void SurfaceAnimator::Private::teardownShaderLeg(PhosphorLayer::Surface* surface
         track.shaderItem->setVisible(false);
     }
     if (track.shaderSource) {
-        track.shaderSource->setLive(false);
-        track.shaderSource->setHideSource(false);
+        setCaptureActive(track.shaderSource.data(), false);
     }
     // Restore previously-hidden sibling decorators. Reused shader runs hide
     // them again on next attach, so this just covers the between-legs and
@@ -201,12 +199,11 @@ void SurfaceAnimator::Private::teardownShaderLeg(PhosphorLayer::Surface* surface
         pending.shaderItem->setVisible(false);
     }
     if (pending.shaderSource) {
-        // setLive(false) freezes FBO refresh. setHideSource(false)
+        // `live: false` freezes FBO refresh. `hideSource: false`
         // re-enables the anchor's normal scene render so the user
         // sees the anchor + decorators during the idle phase
         // exactly as they would without any shader.
-        pending.shaderSource->setLive(false);
-        pending.shaderSource->setHideSource(false);
+        setCaptureActive(pending.shaderSource.data(), false);
     }
 
     track.shaderItem = nullptr;
@@ -233,8 +230,7 @@ void SurfaceAnimator::Private::destroyPendingReuseEntry(PendingReuseShader& pend
         pending.shaderItem->setVisible(false);
     }
     if (pending.shaderSource) {
-        pending.shaderSource->setLive(false);
-        pending.shaderSource->setHideSource(false);
+        setCaptureActive(pending.shaderSource.data(), false);
     }
     if (pending.shaderItem) {
         if (pending.shaderAnchor) {
@@ -327,7 +323,7 @@ void SurfaceAnimator::Private::connectSurfaceCleanup(PhosphorLayer::Surface* sur
             // that walk can re-enter this animator. Every entry in
             // the stash is parked and therefore already dormant, so
             // destroyPendingReuseEntry's dormancy setters
-            // (setVisible / setLive / setHideSource) are no-ops that
+            // (visible, live, hideSource) are no-ops that
             // emit nothing, and the destruction itself is a
             // deleteLater() Qt runs on a later event-loop iteration.
             // Only a LIVE transient (a runLeg bail, the destructor's
@@ -528,7 +524,7 @@ void SurfaceAnimator::Private::runLeg(PhosphorLayer::Surface* surface, QQuickIte
     // Reuse stashed shader pieces from the previous leg if the
     // effect id, target, anchor, and shader item all still match
     // and are alive. Under rapid show/hide toggling (zone selector
-    // during a drag), creating a fresh QQuickShaderEffectSource
+    // during a drag), creating a fresh ShaderEffectSource
     // (with its own FBO) plus PhosphorRendering::ShaderEffect (with
     // its own QSGRenderNode + ShaderNodeRhi) on every leg outpaces
     // deleteLater + render-thread cleanup, accumulating render
@@ -540,7 +536,7 @@ void SurfaceAnimator::Private::runLeg(PhosphorLayer::Surface* surface, QQuickIte
     // surface's lifetime (or until the effect id changes), and
     // successive legs just reset iTime and the shaderTime AV.
     QPointer<PhosphorRendering::ShaderEffect> reusedShaderItem;
-    QPointer<QQuickShaderEffectSource> reusedShaderSource;
+    QPointer<QQuickItem> reusedShaderSource;
     QPointer<QQuickItem> reusedShaderAnchor;
     bool reusedFoundExplicit = false;
     std::shared_ptr<PhosphorAnimationShaders::AnimationShaderEffect::FboExtentKind> reusedFboExtentKindPtr;
@@ -741,7 +737,7 @@ void SurfaceAnimator::Private::runLeg(PhosphorLayer::Surface* surface, QQuickIte
             // `it` must not be written through after those calls without
             // the generation-checked re-find further down.
             QPointer<PhosphorRendering::ShaderEffect> newShaderItem;
-            QPointer<QQuickShaderEffectSource> newShaderSource;
+            QPointer<QQuickItem> newShaderSource;
             QPointer<QQuickItem> newShaderAnchor;
             bool newFoundExplicit = false;
             QList<QPointer<QQuickItem>> newHidden;
@@ -751,7 +747,7 @@ void SurfaceAnimator::Private::runLeg(PhosphorLayer::Surface* surface, QQuickIte
                 // ShaderEffectSource / ShaderNodeRhi tower across
                 // the leg boundary. The pieces were made dormant
                 // by teardownShaderLeg's park step (setVisible
-                // (false), setLive(false), setHideSource(false))
+                // (false), live and hideSource false)
                 // to avoid per-frame RHI batch consumption during
                 // the idle phase. Wake them up here BEFORE setting
                 // any leg-specific state so the SG sync that
@@ -759,12 +755,12 @@ void SurfaceAnimator::Private::runLeg(PhosphorLayer::Surface* surface, QQuickIte
                 if (reusedShaderSource) {
                     // Wake the source FBO + re-hide the anchor from
                     // direct scene render. The park step in
-                    // `teardownShaderLeg` calls
-                    // `setHideSource(false)` to restore the anchor's
+                    // `teardownShaderLeg` sets
+                    // `hideSource: false` to restore the anchor's
                     // normal rendering during the idle phase, and
                     // that toggle tears down the source item's
                     // internal `QQuickItemLayer`. A bare
-                    // `setHideSource(true)` here doesn't reliably
+                    // `hideSource: true` here doesn't reliably
                     // rebuild that layer — the FBO comes back live
                     // but empty, so the shader samples a
                     // transparent uTexture0 throughout the leg and
@@ -777,13 +773,12 @@ void SurfaceAnimator::Private::runLeg(PhosphorLayer::Surface* surface, QQuickIte
                     // the anchor. Qt rebuilds the layer + FBO from
                     // scratch, mirroring the fresh-attach setup at
                     // `attachShaderToAnchor`. The matching order
-                    // (setLive, setHideSource, setSourceItem) keeps
+                    // (live, hideSource, sourceItem) keeps
                     // a single code-path's worth of state machine
                     // for the source.
-                    reusedShaderSource->setSourceItem(nullptr);
-                    reusedShaderSource->setLive(true);
-                    reusedShaderSource->setHideSource(true);
-                    reusedShaderSource->setSourceItem(reusedShaderAnchor.data());
+                    setCaptureSourceItem(reusedShaderSource.data(), nullptr);
+                    setCaptureActive(reusedShaderSource.data(), true);
+                    setCaptureSourceItem(reusedShaderSource.data(), reusedShaderAnchor.data());
                 }
                 reusedShaderItem->setVisible(true);
                 // Re-apply per-effect static config so a metadata.json
