@@ -68,6 +68,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
   `screenForTiledWindow`, `addTiledOnScreen`, `removeTiledOnScreen`, `removeFromOtherScreens`, `removeFromAllScreens`
   and `tiledOnScreen`) are removed. `cleanupClosedWindowState()` takes no `BorderState`. A plugin keeps the record of
   which windows a placement mode holds itself.
+- **Breaking:** phosphor-protocol: the snap-assist card sizing (`SnapAssistCardScaleBase`, `SnapAssistIconSizeRatio`,
+  `SnapAssistMinIconLogicalPx`, `SnapAssistThumbnailHeadroom` and `snapAssistThumbnailBoxPx()`) is removed from
+  `ServiceConstants.h`. It is how a client draws its card, not a part of the D-Bus contract. The constants that
+  both ends of the wire must agree on stay.
 
 ### Fixed
 
