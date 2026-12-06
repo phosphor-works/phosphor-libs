@@ -17,6 +17,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
   store of installed packages with a link to the version in use. The app passes its name, its API version, its
   permission names, the suffixes of its code files and its directories. A package holds no executable file, native
   binary or WASM module.
+- phosphor-packages: the fetchers of Git sources (`gh:OWNER/REPOSITORY`, `git+https://`, `git+file://`), whose
+  versions are tags `vX.Y.Z`, and of tar and zip archives over HTTPS or from a file. Git runs with no work tree, no
+  configuration of the user, no credentials and only the `https` and `file` transports. libarchive unpacks with its
+  built-in filters. A link, a device or a path that leaves the package is never written.
+- `PHOSPHOR_LIBS_PACKAGES` builds phosphor-packages, which needs libarchive 3.6. It is on at the top level and off
+  as a subproject: an app that installs packages turns it on before it adds the tree.
 - phosphor-control: an app can build a control module into itself. `phosphor_add_control_module_metadata(RESOURCE
   <path>)` puts the generated metadata, with its translations, into the target as a Qt resource, for
   `ModuleMetadata::parse()`.

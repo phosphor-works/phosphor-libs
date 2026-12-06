@@ -60,6 +60,8 @@ The build needs these tools and libraries:
 | extra-cmake-modules | 6.26.0 |
 | Wayland | Required |
 | Vulkan headers | Required only when Qt was built with Vulkan support. Most distributions build Qt that way. |
+| libarchive | 3.6, for `phosphor-packages`. `-DPHOSPHOR_LIBS_PACKAGES=OFF` builds without that library. |
+| git | The program, for the tests of `phosphor-packages` |
 
 The first configure downloads the pinned Luau and jsoncons archives (`cmake/PhosphorDependencies.cmake`) into
 `.cache/cpm`. If the tests are on, it also downloads the pinned
@@ -129,6 +131,9 @@ with `find_package` links the same targets. `qt_import_qml_plugins()` also links
 
 A program built with no Qt sets `PHOSPHOR_LIBS_QT` to `OFF`: the tree then builds only the libraries that do not use
 Qt (`phosphor-channel`).
+
+An app that installs packages sets `PHOSPHOR_LIBS_PACKAGES` to `ON` before it adds the tree: as a subproject, the tree
+builds `phosphor-packages` only then, so the other apps need no libarchive.
 
 ## Contributing
 

@@ -28,3 +28,5 @@ dbus-daemon
 # The offscreen and Wayland tests' runtime.
 mesa-dri-drivers
 mesa-libEGL
+# phosphor-packages unpacks the archives of packages with libarchive.
+libarchive-devel

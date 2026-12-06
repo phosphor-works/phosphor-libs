@@ -17,6 +17,7 @@ The library owns what every app needs to install a package and to trust it again
 | The tree hash | One SHA-256 hash of the files of a package. The lock file pins it, and the app checks it again at each load. |
 | The lock file | `packages.lock.json`: each installed package with its version, its source, its commit or archive hash and its tree hash, and the packages before the last change. |
 | The store | One read-only directory for each version of each package, and a link in the package directory of the app to the version in use. |
+| Sources and fetch | `gh:OWNER/REPOSITORY`, `git+https://` and `git+file://` Git sources, whose versions are tags `vX.Y.Z`, and `https://` and `file://` tar and zip archives. Git runs as a program with no work tree, no user configuration, no credentials and only the `https` and `file` transports. libarchive unpacks archives with its built-in filters. Each file goes through the checks of a package before it is written. |
 
 The app owns its profile (AppProfile): its name, the API version of its scripts, its permission names, the file
 suffixes of its code, and its directories. The library names no app. The app also owns the questions to the user about
@@ -32,6 +33,8 @@ permissions, and the load of a package.
 | `Tree`, `TreeFile` | `TreeHash.h` | The tree hash of a directory, with the SHA-256 of each file |
 | `Lock`, `LockEntry` | `LockFile.h` | `packages.lock.json` |
 | `Store` | `Store.h` | The store directories, their checks, and the links |
+| `Source` | `Source.h` | A source spec and the URL that it fetches |
+| `Staging`, `GitFetcher`, `ArchiveFetcher`, `RemoteVersion` | `Fetch.h` | The checks of fetched files, and the fetchers of Git sources and archives |
 
 ## Use
 
@@ -52,8 +55,11 @@ profile.lockFile = configDir + QStringLiteral("/packages.lock.json");
 PhosphorPackages::Lock lock;
 PhosphorPackages::Lock::read(profile.lockFile, lock);
 const PhosphorPackages::Store store(profile);
-const QString problem = store.verify(lock.packages.value(QStringLiteral("tool")));
+const QString changed = store.verify(lock.packages.value(QStringLiteral("tool")));
 ```
+
+The phosphor-libs tree builds this library only when `PHOSPHOR_LIBS_PACKAGES` is on. It is on at the top level and
+off as a subproject, so an app that installs packages sets it to `ON` before it adds the tree.
 
 ## The tree hash
 
@@ -81,7 +87,12 @@ through its own API, and only in the package directory.
 | Files of one package | 1,024 | The package does not install. |
 | One file | 4 MiB | The package does not install. |
 | All the files of one package | 32 MiB | The package does not install. |
+| One archive, compressed | 32 MiB | The download stops, and the package does not install. |
+| Entries of one archive or Git tree, also those that it leaves out | 8,192 | The package does not install. |
+| One run of `git`, or one download | 300 seconds | The run or the download stops. |
 
 ## Dependencies
 
-- Qt6::Core
+- Qt6::Core and Qt6::Network
+- libarchive 3.6 or later
+- The `git` program at run time, for Git sources, and for the tests
