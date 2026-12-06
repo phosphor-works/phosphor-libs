@@ -23,6 +23,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
   built-in filters. A link, a device or a path that leaves the package is never written.
 - `PHOSPHOR_LIBS_PACKAGES` builds phosphor-packages, which needs libarchive 3.6. It is on at the top level and off
   as a subproject: an app that installs packages turns it on before it adds the tree.
+- phosphor-packages: the resolver and the installer. The resolver chooses one version and one source for each ID, in
+  every range that asks for it, and keeps an installed version while it fits. A dependency must be a library, and a
+  package from the network cannot name a local file. The installer adds, updates, removes, rolls back, syncs from the
+  lock file with no network when the store holds every version, and verifies. Each operation is a plan that the app
+  shows before it applies it. Another source for an installed ID needs an explicit replace.
 - phosphor-control: an app can build a control module into itself. `phosphor_add_control_module_metadata(RESOURCE
   <path>)` puts the generated metadata, with its translations, into the target as a Qt resource, for
   `ModuleMetadata::parse()`.
