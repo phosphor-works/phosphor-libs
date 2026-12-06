@@ -18,6 +18,7 @@
 
 #include "qpa/layershellintegration.h"
 
+// Private Qt Wayland: the test loads the shell integration plugin as Qt does.
 #include <QtWaylandClient/private/qwaylandshellintegrationplugin_p.h>
 
 #include <QPluginLoader>

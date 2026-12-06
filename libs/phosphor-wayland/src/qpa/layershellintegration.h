@@ -9,6 +9,7 @@
 #include <vector>
 #include <QCoreApplication>
 #include <QThread>
+// Private Qt Wayland: Qt has no public API for a shell integration.
 #include <QtWaylandClient/private/qwaylandshellintegration_p.h>
 #include <phosphorwayland_export.h>
 #include "wlr_layer_shell_protocol.h"

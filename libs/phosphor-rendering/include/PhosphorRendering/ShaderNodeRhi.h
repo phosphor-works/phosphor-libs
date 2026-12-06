@@ -32,6 +32,7 @@
 #include <mutex>
 #include <optional>
 
+// QRhi: Qt ships the rhi/ headers only in its private include directory, and no public API covers them.
 #include <rhi/qrhi.h>
 
 namespace PhosphorRendering {

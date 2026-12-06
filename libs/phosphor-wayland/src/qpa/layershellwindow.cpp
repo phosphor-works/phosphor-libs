@@ -8,7 +8,9 @@
 #include <any>
 
 #include <QLoggingCategory>
+// QPA: a shell surface sends its expose event through QWindowSystemInterface, which has no public counterpart.
 #include <qpa/qwindowsysteminterface.h>
+// Private Qt Wayland: Qt has no public API for a shell surface.
 #include <QtWaylandClient/private/qwaylanddisplay_p.h>
 #include <QtWaylandClient/private/qwaylandscreen_p.h>
 #include <QtWaylandClient/private/qwaylandshellintegration_p.h>

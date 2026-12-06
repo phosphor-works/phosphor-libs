@@ -15,7 +15,8 @@
 #include <QPointer>
 #include <QThread>
 #include <QWindow>
-#include <QtGui/private/qguiapplication_p.h>
+// Private Qt Wayland: no public API gives the wl_surface of a QWindow with its lifetime signals, or loads the shell
+// integration.
 #include <QtWaylandClient/private/qwaylanddisplay_p.h>
 #include <QtWaylandClient/private/qwaylandintegration_p.h>
 #include <QtWaylandClient/private/qwaylandsurface_p.h>
@@ -209,8 +210,7 @@ BackgroundEffect::BackgroundEffect(QObject* parent)
     // Qt loads the shell integration with the first window, and only it binds
     // the manager. Load it now, so blurSupported is already true or false for
     // real when the app first asks, rather than false until a window exists.
-    if (auto* wayland =
-            dynamic_cast<QtWaylandClient::QWaylandIntegration*>(QGuiApplicationPrivate::platformIntegration())) {
+    if (auto* wayland = QtWaylandClient::QWaylandIntegration::instance()) {
         wayland->shellIntegration();
     }
     s_reportedSupport = isBlurSupported();
