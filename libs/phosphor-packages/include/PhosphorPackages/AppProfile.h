@@ -54,6 +54,12 @@ struct PHOSPHORPACKAGES_EXPORT AppProfile
     QString lockFile;
     /// The git program.
     QString gitProgram = QStringLiteral("git");
+    /// The package index, an https or file URL of its index.json. Empty: no
+    /// index, and a dependency or an add needs a source.
+    QString indexUrl;
+    /// Where the installer keeps the last index that it read, for offline
+    /// use. Empty: no copy.
+    QString indexCache;
     Limits limits;
 
     /// Why a package cannot hold the file @p relativePath with @p content,

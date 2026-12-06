@@ -100,8 +100,12 @@ public:
     /// Unpacks @p archive into @p staging.
     QString unpack(const QByteArray& archive, const QString& staging) const;
 
+    /// Reads @p url (https or file) into @p out, within the download limits.
+    /// When it fails, @p unreachable says whether the URL could not be
+    /// reached: no connection, no host, a time-out, or no file.
+    QString download(const QString& url, QByteArray& out, bool* unreachable = nullptr) const;
+
 private:
-    QString download(const QString& url, QByteArray& out) const;
     const AppProfile& m_profile;
 };
 

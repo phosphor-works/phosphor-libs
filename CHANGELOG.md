@@ -12,6 +12,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- phosphor-packages: the package index. `AppProfile::indexUrl` names a reviewed `index.json`, and `indexCache` a copy
+  for offline use. A package of the index installs by its ID. A dependency in the short form `"id": "^0.3"` resolves
+  through the index. Only the versions that the index lists install, with files that match its pins. The lock file
+  records a source that the index gave, so an update keeps to the index. `PackageIndex::search()` finds packages by
+  words.
 - phosphor-packages: a new library that installs the script packages of an app. It reads the installer fields of
   `package.json`, version ranges, the SHA-256 tree hash of a package, the lock file `packages.lock.json`, and the
   store of installed packages with a link to the version in use. The app passes its name, its API version, its
