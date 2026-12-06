@@ -892,7 +892,7 @@ QString SurfaceShaderRegistry::compositorPresentVertexSource()
         "uniform mat4 modelViewProjectionMatrix;\n"
         "\n"
         "void main() {\n"
-        "#ifdef PZ_KWIN_OFFSCREEN_TEXCOORDS_TOP_DOWN\n"
+        "#ifdef PHOSPHOR_OFFSCREEN_TEXCOORDS_TOP_DOWN\n"
         "    vTexCoord = vec2(texCoord.x, 1.0 - texCoord.y);\n"
         "#else\n"
         "    vTexCoord = texCoord;\n"

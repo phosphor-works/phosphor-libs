@@ -245,7 +245,7 @@ public:
     /// The vertex stage of the decoration PRESENT shader, the passthrough that
     /// samples a decorated window's pre-composited final FBO. That FBO has
     /// GL's bottom-left origin, so where KWin supplies top-down texcoords
-    /// (`PZ_KWIN_OFFSCREEN_TEXCOORDS_TOP_DOWN`, KWin 6.8) the stage flips them
+    /// (`PHOSPHOR_OFFSCREEN_TEXCOORDS_TOP_DOWN`, KWin 6.8) the stage flips them
     /// back, and passes them through on earlier versions.
     [[nodiscard]] static QString compositorPresentVertexSource();
 

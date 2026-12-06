@@ -605,8 +605,8 @@ void TestPointerShaderRegistry::testEntryPointScaffoldMatchesTheSharedContract()
     QCOMPARE(candidates.size(), 1);
     QCOMPARE(candidates.at(0).functionName, QStringLiteral("pPointer"));
     QVERIFY(candidates.at(0).generatedMain.contains(QStringLiteral("void main()")));
-    QVERIFY(
-        candidates.at(0).generatedMain.contains(QStringLiteral("fragColor = PZ_FINALIZE_COLOR(pPointer(vTexCoord))")));
+    QVERIFY(candidates.at(0).generatedMain.contains(
+        QStringLiteral("fragColor = PHOSPHOR_FINALIZE_COLOR(pPointer(vTexCoord))")));
 
     // The prologue includes the shared helper.
     static const QRegularExpression includeRe(QStringLiteral("#include <([^>]+)>"));

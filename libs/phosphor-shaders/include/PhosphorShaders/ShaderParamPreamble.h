@@ -228,9 +228,11 @@ PHOSPHORSHADERS_EXPORT QString kwinGlesDialect(const QString& source);
 /// never calls it.
 PHOSPHORSHADERS_EXPORT QString kwinDesktopDialect(const QString& source);
 
-/// The `#define` KWin 6.8's per-window animation path and the decoration
+/// The `#define`s KWin 6.8's per-window animation path and the decoration
 /// present shader splice beside `kwinDefineBlock`, telling a shader that the
-/// offscreen texture KWin hands an effect is top-down. KWin 6.8 changed that
+/// offscreen texture KWin hands an effect is top-down:
+/// `PHOSPHOR_OFFSCREEN_TEXCOORDS_TOP_DOWN`, and the old name that packs of an
+/// earlier contract still test, until the packs move to the new name. KWin 6.8 changed that
 /// orientation, so the runtime adds it exactly when the effect is built
 /// against 6.8. Shared so the effect, the validator's GLES arm (which models
 /// 6.8) and the GPU bake tests spell it once. Newline-terminated with @p eol.

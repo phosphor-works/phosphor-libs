@@ -196,12 +196,15 @@ QString kwinDesktopDialect(const QString& source)
 
 QString kwinTopDownTexcoordsDefine(const QString& eol)
 {
-    return QStringLiteral("#define PZ_KWIN_OFFSCREEN_TEXCOORDS_TOP_DOWN 1") + eol;
+    // The second name is the old one, which packs of an earlier contract still test.
+    return QStringLiteral("#define PHOSPHOR_OFFSCREEN_TEXCOORDS_TOP_DOWN 1") + eol
+        + QStringLiteral("#define PZ_KWIN_OFFSCREEN_TEXCOORDS_TOP_DOWN 1") + eol;
 }
 
 QString lineDirective(int line, int sourceString, const QString& eol)
 {
-    const QString name = QStringLiteral("PZ_LINE_%1_%2").arg(QString::number(sourceString), QString::number(line));
+    const QString name =
+        QStringLiteral("PHOSPHOR_LINE_%1_%2").arg(QString::number(sourceString), QString::number(line));
     return QStringLiteral("#if !defined(GL_ES) && __VERSION__ < 330") + eol + QStringLiteral("#define ") + name
         + QLatin1Char(' ') + QString::number(line - 1) + eol + QStringLiteral("#else") + eol
         + QStringLiteral("#define ") + name + QLatin1Char(' ') + QString::number(line) + eol + QStringLiteral("#endif")

@@ -19,7 +19,7 @@ static const QRegularExpression includeRegex(QStringLiteral("^\\s*#include\\s+([
 
 // The `#line` line PhosphorShaders::lineDirective ends with, which names the
 // source string twice: in the macro and as the directive's second operand.
-static const QRegularExpression lineDirectiveRegex(QStringLiteral("^#line PZ_LINE_(\\d+)_(\\d+) (\\d+)\\s*$"));
+static const QRegularExpression lineDirectiveRegex(QStringLiteral("^#line PHOSPHOR_LINE_(\\d+)_(\\d+) (\\d+)\\s*$"));
 
 QString tryReadFile(const QString& path, QString* outError)
 {
@@ -77,7 +77,7 @@ QString expandIncludesRecursive(const QString& source, const QString& currentFil
     int lineOffset = 0;
     for (int li = 0; li < lines.size(); ++li) {
         const QString& line = lines.at(li);
-        if (line.startsWith(QLatin1String("#line PZ_LINE_"))) {
+        if (line.startsWith(QLatin1String("#line PHOSPHOR_LINE_"))) {
             const QRegularExpressionMatch anchor = lineDirectiveRegex.match(line);
             if (anchor.hasMatch() && anchor.captured(1) == anchor.captured(3)
                 && anchor.captured(1).toInt() == thisSourceIndex) {

@@ -214,7 +214,7 @@ public:
     /// `modelViewProjectionMatrix` default-block uniform, the opposite of the
     /// daemon's clip-space `shared/animation.vert`, which is why this is not
     /// that file. It writes `vTexCoord` top-down: KWin 6.8 already supplies
-    /// top-down texcoords (`PZ_KWIN_OFFSCREEN_TEXCOORDS_TOP_DOWN`), earlier
+    /// top-down texcoords (`PHOSPHOR_OFFSCREEN_TEXCOORDS_TOP_DOWN`), earlier
     /// versions bottom-up, which it flips.
     ///
     /// Lives here rather than in the effect so the offline validator links
