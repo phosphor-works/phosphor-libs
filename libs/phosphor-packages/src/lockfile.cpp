@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Phosphor Works Team
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
+#include <PhosphorPackages/AppProfile.h>
 #include <PhosphorPackages/LockFile.h>
 #include <PhosphorPackages/TreeHash.h>
 
@@ -74,10 +75,12 @@ QString readEntries(const QJsonValue& value, QMap<QString, LockEntry>& out)
                 return bad("requiredBy");
             entry.requiredBy.append(by.toString());
         }
-        const QJsonValue indexed = fields.value(QLatin1String("index"));
-        if (!indexed.isUndefined() && !indexed.isBool())
+        // The name of an index. The `"index": true` of an earlier format
+        // names no index, and is refused.
+        const QJsonValue index = fields.value(QLatin1String("index"));
+        if (!index.isUndefined() && !(index.isString() && isIndexName(index.toString())))
             return bad("index");
-        entry.indexed = indexed.toBool();
+        entry.index = index.toString();
         out.insert(entry.id, entry);
     }
     return {};
@@ -101,8 +104,8 @@ QJsonObject writeEntries(const QMap<QString, LockEntry>& entries)
             fields.insert(QStringLiteral("range"), entry.range);
         if (!entry.requiredBy.isEmpty())
             fields.insert(QStringLiteral("requiredBy"), QJsonArray::fromStringList(entry.requiredBy));
-        if (entry.indexed)
-            fields.insert(QStringLiteral("index"), true);
+        if (!entry.index.isEmpty())
+            fields.insert(QStringLiteral("index"), entry.index);
         out.insert(entry.id, fields);
     }
     return out;

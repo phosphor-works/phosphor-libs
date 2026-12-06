@@ -144,39 +144,41 @@ QString PackageIndex::parse(const QByteArray& json, const AppProfile& profile, P
     return {};
 }
 
-QString PackageIndex::load(const AppProfile& profile, PackageIndex& out, bool& offline)
+QString PackageIndex::load(const AppProfile& profile, const IndexSource& index, PackageIndex& out, bool& offline)
 {
     out = {};
     offline = false;
-    if (profile.indexUrl.isEmpty())
-        return QStringLiteral("no package index is set up");
+    if (index.url.isEmpty())
+        return QStringLiteral("the package index %1 has no URL").arg(index.name);
+    const auto failed = [&](const QString& why) {
+        return QStringLiteral("cannot read the package index %1 at %2: %3").arg(index.name, index.url, why);
+    };
     QByteArray json;
-    const bool local = profile.indexUrl.startsWith(QLatin1String("file:"));
+    const bool local = index.url.startsWith(QLatin1String("file:"));
     bool unreachable = false;
-    const QString why = ArchiveFetcher(profile).download(profile.indexUrl, json, &unreachable);
+    const QString why = ArchiveFetcher(profile).download(index.url, json, &unreachable);
     if (why.isEmpty()) {
         // A fresh index that this version cannot read is an error, and the
         // copy stays as it is.
         if (const QString refused = parse(json, profile, out, local); !refused.isEmpty())
-            return QStringLiteral("cannot read the package index %1: %2").arg(profile.indexUrl, refused);
-        if (!profile.indexCache.isEmpty()) {
-            QDir().mkpath(QFileInfo(profile.indexCache).absolutePath());
-            QSaveFile copy(profile.indexCache);
+            return failed(refused);
+        if (!index.cache.isEmpty()) {
+            QDir().mkpath(QFileInfo(index.cache).absolutePath());
+            QSaveFile copy(index.cache);
             if (!copy.open(QIODevice::WriteOnly) || copy.write(json) != json.size() || !copy.commit())
-                qWarning("cannot write the copy of the package index to %s: %s", qPrintable(profile.indexCache),
-                         qPrintable(copy.errorString()));
+                qWarning("cannot write the copy of the package index %s to %s: %s", qPrintable(index.name),
+                         qPrintable(index.cache), qPrintable(copy.errorString()));
         }
         return {};
     }
     // Only an index that cannot be reached falls back to the copy of the
     // last good read.
-    QFile copy(profile.indexCache);
-    if (!unreachable || profile.indexCache.isEmpty() || !copy.open(QIODevice::ReadOnly))
-        return QStringLiteral("cannot read the package index %1: %2").arg(profile.indexUrl, why);
+    QFile copy(index.cache);
+    if (!unreachable || index.cache.isEmpty() || !copy.open(QIODevice::ReadOnly))
+        return failed(why);
     if (const QString cached = parse(copy.read(profile.limits.maxDownloadBytes + 1), profile, out, local);
         !cached.isEmpty())
-        return QStringLiteral("cannot read the package index %1: %2. Its copy is not valid: %3")
-            .arg(profile.indexUrl, why, cached);
+        return failed(QStringLiteral("%1. Its copy is not valid: %2").arg(why, cached));
     offline = true;
     return {};
 }

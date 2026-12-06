@@ -20,7 +20,7 @@ The library owns what every app needs to install a package and to trust it again
 | Sources and fetch | `gh:OWNER/REPOSITORY`, `git+https://` and `git+file://` Git sources, whose versions are tags `vX.Y.Z`, and `https://` and `file://` tar and zip archives. Git runs as a program with no work tree, no user configuration, no credentials and only the `https` and `file` transports. libarchive unpacks archives with its built-in filters. Each file goes through the checks of a package before it is written. |
 | Resolution | One version and one source for each ID, in every range that asks for it. An installed version stays while it is in every range. A dependency is a library, and a package from the network cannot name a local file as a source. |
 | The installer | Add, update, remove, roll back, sync from the lock file with no network when the store holds every version, and verify. Each operation is a plan that the app shows to the user before it applies it. One installer at a time locks the store. |
-| The package index | A reviewed `index.json` of packages, with the source and the pinned versions of each. A package of the index installs by its ID, and a dependency in the short form `"id": "^0.3"` resolves through it. Only the versions that the index lists install, and their files must match its pins. The last index that was read is kept for offline use. |
+| The package indexes | Reviewed `index.json` files of packages, with the source and the pinned versions of each. The app gives a list of indexes, each with a name. A package ID that one index lists installs by its ID. When several indexes list it, `NAME/ID` chooses one. A short dependency `"id": "^0.3"` of a package from an index resolves through that index only. Of another package, it resolves through the one index that lists it. Only the versions that an index lists install, and their files must match its pins. The lock file records the index of each package, and an update stays on it. Each index keeps a copy of its last good read for offline use. |
 
 The app owns its profile (AppProfile): its name, the API version of its scripts, its permission names, the file
 suffixes of its code, and its directories. The library names no app. The app also owns the questions to the user about
@@ -39,8 +39,9 @@ permissions, and the load of a package.
 | `Source` | `Source.h` | A source spec and the URL that it fetches |
 | `Staging`, `GitFetcher`, `ArchiveFetcher`, `RemoteVersion` | `Fetch.h` | The checks of fetched files, and the fetchers of Git sources and archives |
 | `resolve()`, `Catalog`, `Requirement`, `Candidate`, `Resolved` | `Resolver.h` | The choice of one version for each ID |
-| `Installer`, `Plan`, `Change` | `Installer.h` | The operations on the lock file, the store and the links |
-| `PackageIndex`, `IndexEntry`, `IndexVersion` | `PackageIndex.h` | The package index, its copy for offline use, and its search |
+| `Installer`, `Plan`, `Change`, `LoadedIndex` | `Installer.h` | The operations on the lock file, the store and the links |
+| `IndexSource` | `AppProfile.h` | One package index of the profile: its name, its URL and the file of its copy |
+| `PackageIndex`, `IndexEntry`, `IndexVersion` | `PackageIndex.h` | One package index, its copy for offline use, and its search |
 
 ## Use
 
@@ -56,6 +57,9 @@ profile.codeSuffixes = {QStringLiteral(".luau"), QStringLiteral(".glsl")};
 profile.storeDir = dataDir + QStringLiteral("/package-store");
 profile.linkDir = dataDir + QStringLiteral("/packages");
 profile.lockFile = configDir + QStringLiteral("/packages.lock.json");
+// Optional: the package indexes, in the user's order.
+profile.indexes = {{QStringLiteral("main"), QStringLiteral("https://packages.example.org/index.json"),
+                    cacheDir + QStringLiteral("/index-main.json")}};
 
 // A command of the app: plan, show the plan and ask, then apply.
 PhosphorPackages::Installer installer(profile);

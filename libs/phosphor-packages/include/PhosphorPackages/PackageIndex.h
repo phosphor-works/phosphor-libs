@@ -59,13 +59,14 @@ struct PHOSPHORPACKAGES_EXPORT PackageIndex
     /// index, else an empty string. An entry with a local source (file:,
     /// git+file:) is refused unless @p local: an index on this computer.
     static QString parse(const QByteArray& json, const AppProfile& profile, PackageIndex& out, bool local = false);
-    /// Reads the index of @p profile from its URL. When the URL cannot be
-    /// reached (no connection, no host, a time-out, or no file), it reads
-    /// the copy of the last good read, and sets @p offline. An index that
-    /// was read but is not valid is an error, and the copy stays as it is.
-    /// A good read replaces the copy. A copy that cannot be written gives a
-    /// warning, not an error.
-    static QString load(const AppProfile& profile, PackageIndex& out, bool& offline);
+    /// Reads the index @p index of @p profile from its URL. When the URL
+    /// cannot be reached (no connection, no host, a time-out, or no file),
+    /// it reads the copy of the last good read (IndexSource::cache), and
+    /// sets @p offline. An index that was read but is not valid is an error,
+    /// and the copy stays as it is. A good read replaces the copy. A copy
+    /// that cannot be written gives a warning, not an error. An index from a
+    /// file URL can name local sources.
+    static QString load(const AppProfile& profile, const IndexSource& index, PackageIndex& out, bool& offline);
     /// The key of @p source in idBySource: the same for two sources that
     /// fetch the same thing.
     static QString sourceKey(const Source& source);
