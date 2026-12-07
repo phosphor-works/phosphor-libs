@@ -123,6 +123,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- phosphor-layer: with `releaseSwapchainOnHide`, `Surface::hide()` now destroys the platform window from the event loop,
+  not at once. A hide that ran inside a callback of that platform window, for example from `frameSwapped` during an
+  expose with the basic render loop, destroyed the window under its own call stack, and the process crashed. A
+  `show()` before the event loop runs keeps the platform window.
 - phosphor-control: `AboutPageShell` no longer logs "Cannot specify left, right, and horizontalCenter anchors" when
   the page opens. Kirigami.ScrollablePage anchors the left and right edges of the content column, so the column has
   no horizontal anchors of its own. The layout does not change.

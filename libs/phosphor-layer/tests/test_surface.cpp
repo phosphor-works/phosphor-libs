@@ -7,6 +7,7 @@
 #include "mocks/mocktransport.h"
 #include "mocks/testroles.h"
 
+#include <QCoreApplication>
 #include <QEventLoop>
 #include <QFile>
 #include <QPointer>
@@ -215,6 +216,7 @@ private Q_SLOTS:
         QVERIFY(surface->window()->handle() != nullptr);
         surface->hide();
         QCOMPARE(surface->state(), Surface::State::Hidden);
+        QCoreApplication::processEvents();
         QVERIFY(surface->window()->handle() != nullptr);
     }
 
@@ -243,7 +245,8 @@ private Q_SLOTS:
         QCOMPARE(surface->state(), Surface::State::Hidden);
         QCOMPARE(surface->window(), window.data());
         QVERIFY(!window->isVisible());
-        QCOMPARE(window->handle(), nullptr);
+        // The release waits for the event loop (see the next test).
+        QTRY_COMPARE(window->handle(), nullptr);
 
         // The same window, scene and transport handle serve the next show.
         surface->show();
@@ -252,6 +255,35 @@ private Q_SLOTS:
         QVERIFY(window->isVisible());
         QVERIFY(window->handle() != nullptr);
         QCOMPARE(t.m_attachCount, 1);
+    }
+
+    void releaseWaitsForTheEventLoopAndSkipsAShownSurface()
+    {
+        // A hide can run inside a callback of the platform window itself:
+        // with the basic render loop, an expose renders and emits
+        // frameSwapped before the window's expose handling returns. The
+        // platform window must not be destroyed under that call stack, so the
+        // release runs from the event loop, and a show() in between keeps
+        // the window.
+        MockTransport t;
+        MockScreenProvider s;
+        SurfaceFactory f(PhosphorLayer::Testing::makeDeps(&t, &s));
+        auto cfg = buildConfig(s.primary());
+        cfg.releaseSwapchainOnHide = true;
+        auto* surface = f.create(std::move(cfg));
+        surface->show();
+        QPointer<QQuickWindow> window = surface->window();
+        QVERIFY(window);
+        QPlatformWindow* const platformWindow = window->handle();
+        QVERIFY(platformWindow != nullptr);
+
+        surface->hide();
+        QCOMPARE(window->handle(), platformWindow);
+        surface->show();
+        QCoreApplication::processEvents();
+        QCOMPARE(surface->state(), Surface::State::Shown);
+        QCOMPARE(window->handle(), platformWindow);
+        QVERIFY(window->isVisible());
     }
 
     void releaseSwapchainOnHideIsIgnoredWhenTheSurfaceStaysMapped()

@@ -405,8 +405,21 @@ private:
                             // swapchain. Destroying it lets the scene graph
                             // release the swapchain buffers. The next
                             // m_window->show() creates a new platform window,
-                            // and the render thread a new swapchain.
-                            m_window->destroy();
+                            // and the render loop a new swapchain.
+                            //
+                            // Deferred to the event loop: a hide can run
+                            // inside a callback of that same platform window.
+                            // With the basic render loop, a configure renders
+                            // and emits frameSwapped inside the window's
+                            // expose handling, and a consumer that hides from
+                            // frameSwapped then destroyed the window under
+                            // its own call stack.
+                            QMetaObject::invokeMethod(
+                                m_q,
+                                [this]() {
+                                    releasePlatformWindowIfHidden();
+                                },
+                                Qt::QueuedConnection);
                         }
                     }
                     transitionTo(State::Hidden);
@@ -422,6 +435,15 @@ private:
             // stale state when control returns.
         } while (m_intentPending && m_state != State::Failed);
         m_driving = false;
+    }
+
+    /// The deferred half of releaseSwapchainOnHide. A show() that ran in
+    /// between keeps the platform window.
+    void releasePlatformWindowIfHidden()
+    {
+        if (m_state == State::Hidden && m_window && !m_window->isVisible()) {
+            m_window->destroy();
+        }
     }
 
     void onScreensChanged()
