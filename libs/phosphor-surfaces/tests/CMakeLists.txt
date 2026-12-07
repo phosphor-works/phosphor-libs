@@ -44,3 +44,28 @@ add_test(NAME test_phosphorsurfaces COMMAND test_phosphorsurfaces)
 phosphor_apply_test_isolation(test_phosphorsurfaces)
 set_property(TEST test_phosphorsurfaces APPEND PROPERTY LABELS "phosphorsurfaces")
 phosphor_append_test_environment(test_phosphorsurfaces "QT_QPA_PLATFORM=offscreen")
+
+# shareGraphicsDevice renders real frames with the basic render loop and the
+# Null graphics API, so it needs no GPU. It builds its surfaces with the mock
+# transport and screen provider of phosphor-layer's tests, which are headers
+# only. A tree without them (an extracted subtree of this library alone) skips
+# the test rather than building it against a stand-in.
+set(_phosphorsurfaces_layer_mocks "${CMAKE_CURRENT_LIST_DIR}/../../phosphor-layer/tests")
+if(EXISTS "${_phosphorsurfaces_layer_mocks}/mocks/mocktransport.h")
+    add_executable(test_shared_device
+        test_shared_device.cpp
+    )
+    target_include_directories(test_shared_device PRIVATE "${_phosphorsurfaces_layer_mocks}")
+    target_link_libraries(test_shared_device
+        PRIVATE
+            PhosphorSurfaces::PhosphorSurfaces
+            PhosphorLayer::PhosphorLayer
+            Qt6::Test
+            Qt6::Gui
+            Qt6::Quick
+    )
+    add_test(NAME test_shared_device COMMAND test_shared_device)
+    phosphor_apply_test_isolation(test_shared_device)
+    set_property(TEST test_shared_device APPEND PROPERTY LABELS "phosphorsurfaces")
+    phosphor_append_test_environment(test_shared_device "QT_QPA_PLATFORM=offscreen")
+endif()

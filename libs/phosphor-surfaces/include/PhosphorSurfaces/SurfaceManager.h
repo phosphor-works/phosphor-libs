@@ -14,6 +14,7 @@
 
 QT_BEGIN_NAMESPACE
 class QQmlEngine;
+class QRhi;
 QT_END_NAMESPACE
 
 namespace PhosphorLayer {
@@ -48,6 +49,12 @@ public:
     quint64 nextScopeGeneration();
 
     bool keepAliveActive() const;
+
+    // The QRhi that every window of this manager renders through, when
+    // SurfaceManagerConfig::shareGraphicsDevice is set and sharing is
+    // possible. nullptr until the first window is configured, and when each
+    // window has a QRhi of its own.
+    QRhi* sharedRhi() const;
 
     // Drain deferred-delete events posted by deleteLater() calls on surfaces.
     // Call this from your destructor body BEFORE member destructors run, if

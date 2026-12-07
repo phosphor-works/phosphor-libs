@@ -12,6 +12,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- phosphor-surfaces: `SurfaceManagerConfig::shareGraphicsDevice`. With the basic render loop, every window of the manager
+  renders through one QRhi that the manager creates, in place of a QRhi and its device memory pools for each window.
+  `SurfaceManager::sharedRhi()` returns it. Each window keeps a reference, so the QRhi outlives the manager while a
+  window still uses it. The pipeline cache at `pipelineCachePath` seeds and saves the shared QRhi.
 - phosphor-layer: `SurfaceConfig::releaseSwapchainOnHide`. When it is set, `Surface::hide()` destroys the platform
   window after the unmap, and the scene graph then releases the swapchain with its GPU memory. Qt keeps the swapchain
   of a hidden window. The QQuickWindow and its QML scene stay, and the next `show()` makes a new platform window and
