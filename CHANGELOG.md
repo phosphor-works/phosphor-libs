@@ -139,6 +139,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Fixed
 
+- phosphor-surfaces: a window that renders through the shared QRhi of `shareGraphicsDevice` now presents every frame
+  that it renders. After an expose, the basic render loop rendered one frame without presenting it, which left a
+  swapchain image acquired while other windows moved the frame slot of the shared QRhi on. The next frames then
+  presented images that they had not acquired (Vulkan validation errors under fast show and hide), and a driver
+  with no free image could block. The first update request after an expose now waits one frame for an update that
+  presents.
+- phosphor-layer: the documentation of `releaseSwapchainOnHide` says that Qt 6.12 leaks the command buffers of each
+  destroyed Vulkan swapchain, so the option suits a surface that hides rarely.
 - phosphor-layer: with `releaseSwapchainOnHide`, `Surface::hide()` now destroys the platform window from the event loop,
   not at once. A hide that ran inside a callback of that platform window, for example from `frameSwapped` during an
   expose with the basic render loop, destroyed the window under its own call stack, and the process crashed. A

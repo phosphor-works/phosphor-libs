@@ -15,10 +15,12 @@
 #include "mocks/mocktransport.h"
 #include "mocks/testroles.h"
 
+#include <QExposeEvent>
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QRegularExpression>
+#include <QSignalSpy>
 #include <QSGRendererInterface>
 #include <QTest>
 
@@ -100,6 +102,38 @@ private Q_SLOTS:
         QTRY_VERIFY(second->rhi() != nullptr);
         QCOMPARE(manager.sharedRhi(), nullptr);
         QVERIFY(first->rhi() != second->rhi());
+    }
+
+    void everyRenderedFrameOfASharedWindowIsPresented()
+    {
+        // An expose renders at once and uses up an update that Qt Quick asked
+        // for just before. Without the guard, that update's UpdateRequest then
+        // renders a frame that is not presented, which desynchronizes the
+        // frame slots of a QRhi shared by several swapchains.
+        MockTransport transport;
+        MockScreenProvider screens;
+        SurfaceFactory factory(PhosphorLayer::Testing::makeDeps(&transport, &screens));
+        SurfaceManagerConfig config;
+        config.surfaceFactory = &factory;
+        config.shareGraphicsDevice = true;
+        SurfaceManager manager(std::move(config));
+        auto [window, other] = showTwo(manager, screens);
+        QVERIFY(window);
+        QVERIFY(other);
+        QSignalSpy swapped(window, &QQuickWindow::frameSwapped);
+        QTRY_VERIFY(swapped.count() > 0);
+        QTest::qWait(50);
+
+        QSignalSpy rendered(window, &QQuickWindow::afterRendering);
+        swapped.clear();
+        // An update is asked for, and an expose arrives before its UpdateRequest.
+        window->update();
+        QExposeEvent expose(QRegion(QRect(QPoint(), window->size())));
+        QCoreApplication::sendEvent(window, &expose);
+        QTest::qWait(200);
+
+        QVERIFY(rendered.count() > 0);
+        QCOMPARE(swapped.count(), rendered.count());
     }
 
     void sharingNeedsTheBasicRenderLoop()

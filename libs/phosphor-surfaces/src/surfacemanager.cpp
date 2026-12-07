@@ -12,6 +12,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QEvent>
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
@@ -28,6 +29,7 @@
 #include <QStandardPaths>
 #include <QSaveFile>
 #include <QTimer>
+#include <QWindow>
 
 #include <rhi/qrhi.h>
 #include <rhi/qrhi_platform.h>
@@ -41,21 +43,66 @@ namespace PhosphorSurfaces {
 Q_LOGGING_CATEGORY(lcSurfaces, "phosphor.surfaces")
 
 namespace {
-// A child of a window that renders through the shared QRhi, holding a
-// reference to it. QObject deletes children after the body of
+// A child of each window that renders through the shared QRhi. It holds a
+// reference to the QRhi: QObject deletes children after the body of
 // ~QQuickWindow, where the render loop releases the window's graphics
 // resources, so the QRhi outlives that cleanup.
-class SharedRhiReference : public QObject
+//
+// It also keeps every frame of the window presented. The basic render loop
+// renders a window on each UpdateRequest, and presents the frame only when Qt
+// Quick asked for an update since the last frame. An expose renders and
+// presents at once, which uses up an update that Qt Quick asked for just
+// before it, so the UpdateRequest of that update renders a frame that is not
+// presented. Such a frame keeps its swapchain image acquired and does not
+// advance the frame slot of the QRhi. With one QRhi for one swapchain that is
+// harmless. With one QRhi for several swapchains, another window presents in
+// between and moves the slot on, and the next frame of this window acquires a
+// second image, then presents an image it did not acquire (Vulkan validation:
+// VUID-vkQueuePresentKHR-pImageIndices-01430). A driver with no free image
+// could also block in vkAcquireNextImageKHR. So the first UpdateRequest after
+// an expose asks Qt Quick for an update and waits for the next one, which
+// renders a frame that is presented.
+class SharedWindowGuard : public QObject
 {
 public:
-    SharedRhiReference(std::shared_ptr<QRhi> rhi, QObject* window)
+    SharedWindowGuard(std::shared_ptr<QRhi> rhi, QQuickWindow* window)
         : QObject(window)
         , m_rhi(std::move(rhi))
+        , m_window(window)
     {
+        window->installEventFilter(this);
+    }
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (watched != m_window) {
+            return false;
+        }
+        switch (event->type()) {
+        case QEvent::Expose:
+            m_afterExpose = m_window->isExposed();
+            break;
+        case QEvent::UpdateRequest:
+            if (m_afterExpose) {
+                m_afterExpose = false;
+                // update() marks an update as asked for and requests a new
+                // UpdateRequest: QWindow cleared its pending flag before this
+                // one was sent.
+                m_window->update();
+                return true;
+            }
+            break;
+        default:
+            break;
+        }
+        return false;
     }
 
 private:
     std::shared_ptr<QRhi> m_rhi;
+    QQuickWindow* m_window;
+    bool m_afterExpose = false;
 };
 } // namespace
 
@@ -77,7 +124,7 @@ public:
     bool creatingKeepAlive = false;
 
     // The one QRhi of shareGraphicsDevice. Every window that renders through
-    // it holds a reference too (SharedRhiReference), because a window can
+    // it holds a reference too (SharedWindowGuard), because a window can
     // outlive this manager: a surface parented elsewhere, or one parented to
     // the manager, which QObject deletes only after ~SurfaceManager has run.
     // Qt's render loop still uses the QRhi in ~QQuickWindow, so the last
@@ -325,7 +372,7 @@ void SurfaceManager::configureWindow(PhosphorLayer::Surface* surface)
         gfxCfg.setAutomaticPipelineCache(false);
         w->setGraphicsConfiguration(gfxCfg);
         w->setGraphicsDevice(QQuickGraphicsDevice::fromRhi(rhi));
-        new SharedRhiReference(m_impl->sharedRhi, w);
+        new SharedWindowGuard(m_impl->sharedRhi, w);
         return;
     }
 

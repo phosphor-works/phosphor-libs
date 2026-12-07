@@ -151,6 +151,11 @@ struct PHOSPHORLAYER_EXPORT SurfaceConfig
     /// Set this for such a surface. The cost is a new swapchain on each
     /// show.
     ///
+    /// With Vulkan, Qt 6.12 does not free the command buffers of a destroyed
+    /// swapchain: they stay in the command pools of the graphics device for as
+    /// long as it lives. Each hide then leaks them, so this suits a surface
+    /// that hides rarely, not one that shows and hides all the time.
+    ///
     /// keepMappedOnHide never unmaps, so it ignores this field.
     ///
     /// Default `false` keeps the platform window across hide and show.
