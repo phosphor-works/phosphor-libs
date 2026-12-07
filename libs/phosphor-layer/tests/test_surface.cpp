@@ -9,6 +9,7 @@
 
 #include <QEventLoop>
 #include <QFile>
+#include <QPointer>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -202,6 +203,71 @@ private Q_SLOTS:
         surface->show();
         QCOMPARE(surface->state(), Surface::State::Shown);
         QCOMPARE(t.m_attachCount, 1);
+    }
+
+    void hideKeepsThePlatformWindowByDefault()
+    {
+        MockTransport t;
+        MockScreenProvider s;
+        SurfaceFactory f(PhosphorLayer::Testing::makeDeps(&t, &s));
+        auto* surface = f.create(buildConfig(s.primary()));
+        surface->show();
+        QVERIFY(surface->window()->handle() != nullptr);
+        surface->hide();
+        QCOMPARE(surface->state(), Surface::State::Hidden);
+        QVERIFY(surface->window()->handle() != nullptr);
+    }
+
+    void hideReleasesThePlatformWindowWhenAsked()
+    {
+        // The swapchain of a QQuickWindow lives as long as its platform
+        // window. A hidden surface that keeps the platform window keeps
+        // screen-sized buffers of GPU memory, so releaseSwapchainOnHide
+        // destroys it, and the next show() makes a new one.
+        MockTransport t;
+        MockScreenProvider s;
+        SurfaceFactory f(PhosphorLayer::Testing::makeDeps(&t, &s));
+        auto cfg = buildConfig(s.primary());
+        cfg.releaseSwapchainOnHide = true;
+        auto* surface = f.create(std::move(cfg));
+
+        surface->warmUp();
+        QCOMPARE(surface->state(), Surface::State::Hidden);
+        surface->show();
+        QCOMPARE(surface->state(), Surface::State::Shown);
+        QPointer<QQuickWindow> window = surface->window();
+        QVERIFY(window);
+        QVERIFY(window->handle() != nullptr);
+
+        surface->hide();
+        QCOMPARE(surface->state(), Surface::State::Hidden);
+        QCOMPARE(surface->window(), window.data());
+        QVERIFY(!window->isVisible());
+        QCOMPARE(window->handle(), nullptr);
+
+        // The same window, scene and transport handle serve the next show.
+        surface->show();
+        QCOMPARE(surface->state(), Surface::State::Shown);
+        QCOMPARE(surface->window(), window.data());
+        QVERIFY(window->isVisible());
+        QVERIFY(window->handle() != nullptr);
+        QCOMPARE(t.m_attachCount, 1);
+    }
+
+    void releaseSwapchainOnHideIsIgnoredWhenTheSurfaceStaysMapped()
+    {
+        MockTransport t;
+        MockScreenProvider s;
+        SurfaceFactory f(PhosphorLayer::Testing::makeDeps(&t, &s));
+        auto cfg = buildConfig(s.primary());
+        cfg.keepMappedOnHide = true;
+        cfg.releaseSwapchainOnHide = true;
+        auto* surface = f.create(std::move(cfg));
+        surface->show();
+        surface->hide();
+        QCOMPARE(surface->state(), Surface::State::Hidden);
+        QVERIFY(surface->window()->isVisible());
+        QVERIFY(surface->window()->handle() != nullptr);
     }
 
     void rejectedAttachTransitionsToFailed()

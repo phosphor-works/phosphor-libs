@@ -399,6 +399,15 @@ private:
                             animator().beginHide(m_q, animatorTarget(), []() { });
                         }
                         m_window->hide();
+                        if (m_config.releaseSwapchainOnHide) {
+                            // Qt keeps the platform window of a hidden
+                            // window, and with it the wl_surface and the
+                            // swapchain. Destroying it lets the scene graph
+                            // release the swapchain buffers. The next
+                            // m_window->show() creates a new platform window,
+                            // and the render thread a new swapchain.
+                            m_window->destroy();
+                        }
                     }
                     transitionTo(State::Hidden);
                 }
