@@ -15,6 +15,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - `phosphor_check_test_isolation()` in `cmake/PhosphorTestIsolation.cmake`. Call it last in the root CMakeLists.txt.
   It stops the configure when a test of the project has no XDG sandbox, no HOME of its own or, where the test is a
   target, no private-bus launcher. `EXCLUDE` names the tests that are not Qt programs.
+- `phosphor_gtest_discover_tests()` in `cmake/PhosphorTestIsolation.cmake`. It calls `gtest_discover_tests()` and gives
+  each discovered test the private-bus launcher, an XDG sandbox and a HOME of its own. `phosphor_check_test_isolation()`
+  now also stops the configure on tests that a plain `gtest_discover_tests()` adds.
+- `phosphor_apply_command_test_isolation()` in `cmake/PhosphorTestIsolation.cmake`. It gives the XDG sandbox and a HOME
+  to a test whose command is a script or a program that the test does not name as a target.
 - phosphor-surfaces: `SurfaceManagerConfig::shareGraphicsDevice`. With the basic render loop, every window of the manager
   renders through one QRhi that the manager creates, in place of a QRhi and its device memory pools for each window.
   `SurfaceManager::sharedRhi()` returns it. Each window keeps a reference, so the QRhi outlives the manager while a
