@@ -1,10 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Phosphor Works Team
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
+#include <PhosphorAnimation/Easing.h>
+#include <PhosphorAnimation/PhosphorMotionResolver.h>
 #include <PhosphorAnimation/PhosphorProfileRegistry.h>
 #include <PhosphorAnimation/Profile.h>
-#include <PhosphorAnimation/PhosphorMotionAnimation.h>
 
+#include <QEasingCurve>
+#include <QFile>
 #include <QGuiApplication>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -16,6 +19,9 @@
 #include <QUrl>
 
 #include <QtPlugin>
+
+#include <memory>
+#include <optional>
 
 // Force-link the static QML module's auto-generated init symbol so the
 // test binary registers `org.phosphor.animation` types into the QmlEngine.
@@ -32,13 +38,13 @@ using namespace PhosphorAnimation;
 /**
  * @brief QML Behavior site integration test for PhosphorMotionAnimation.
  *
- * Every other PhosphorMotionAnimation test instantiates the type
- * directly from C++. The production usage site is `Behavior on x {
+ * PhosphorMotionAnimation is a QML component: a PropertyAnimation whose
+ * duration and easing bind to a PhosphorMotionResolver. The resolver
+ * has its own unit test. The production usage site is `Behavior on x {
  * PhosphorMotionAnimation { profile: "..." } }` inside QML — which
- * exercises (a) Qt's Behavior wrapper, (b) the QML metatype
- * registration, (c) the path-string profile binding through the
- * registry, and (d) the inherited QQuickPropertyAnimation animation
- * machinery.
+ * exercises (a) Qt's Behavior wrapper, (b) the QML module and its
+ * component, (c) the path-string profile binding through the
+ * registry, and (d) the PropertyAnimation machinery.
  *
  * A regression in any of those four would pass the unit-level tests
  * and only surface as "this Behavior animation snaps instantly" or
@@ -90,7 +96,7 @@ private Q_SLOTS:
     /// Behavior on x with a PhosphorMotionAnimation child must
     /// interpolate (NOT snap) when the bound property changes. This is
     /// the production usage shape — if Qt's Behavior wrapper, the QML
-    /// type registration, or the inherited setEasing path were broken,
+    /// type registration, or the easing binding were broken,
     /// the property would jump straight to its target value rather
     /// than easing.
     void testBehaviorInterpolatesPropertyChange()
@@ -173,7 +179,7 @@ Item {
     /// "stop-on-set"s the old animation and starts a fresh one
     /// targeting the new value — the in-flight animation is replaced,
     /// not queued. PhosphorMotionAnimation, as a
-    /// QQuickPropertyAnimation subclass, inherits that behaviour.
+    /// PropertyAnimation, inherits that behaviour.
     /// Pin it: the final value is the most-recent target, not the
     /// first.
     void testBehaviorRetriggerStopsAndRestartsAnimation()
@@ -218,6 +224,142 @@ Item {
         QTRY_COMPARE_WITH_TIMEOUT(root->property("testX").toReal(), 50.0, 1000);
 
         delete root;
+    }
+
+    /// The resolved curve and the duration override reach the
+    /// PropertyAnimation, and a QML handler of the alias `profile` sees a
+    /// live update of the registry.
+    void testCurveAndOverrideReachAnimation()
+    {
+        const std::optional<Easing> bezier = Easing::tryParse(QStringLiteral("0.25,0.1,0.25,1.0"));
+        QVERIFY(bezier.has_value());
+        Profile p;
+        p.curve = std::make_shared<Easing>(*bezier);
+        p.duration = 450.0;
+        m_registry.registerProfile(QStringLiteral("test.curve"), p);
+
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(R"QML(
+import QtQuick
+import org.phosphor.animation
+Item {
+    id: root
+    property int overrideMs: -1
+    property int profileChanges: 0
+    property real testX: 0
+    readonly property QtObject motion: anim
+    Behavior on testX {
+        PhosphorMotionAnimation {
+            id: anim
+            profile: "test.curve"
+            durationOverride: root.overrideMs
+            onProfileChanged: root.profileChanges++
+        }
+    }
+}
+)QML",
+                          QUrl());
+        if (component.isError()) {
+            QFAIL(qPrintable(QStringLiteral("QML compile failed: ") + component.errorString()));
+        }
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY(root);
+        auto* motion = root->property("motion").value<QObject*>();
+        QVERIFY(motion);
+
+        QCOMPARE(motion->property("duration").toInt(), 450);
+        const auto easing = motion->property("easing").value<QEasingCurve>();
+        QCOMPARE(easing.type(), QEasingCurve::BezierSpline);
+        QCOMPARE(easing, PhosphorMotionResolver::easingFor(p));
+
+        root->setProperty("overrideMs", 80);
+        QCOMPARE(motion->property("duration").toInt(), 80);
+        QCOMPARE(motion->property("easing").value<QEasingCurve>(), PhosphorMotionResolver::easingFor(p));
+
+        root->setProperty("overrideMs", -1);
+        QCOMPARE(motion->property("duration").toInt(), 450);
+
+        const int changesBefore = root->property("profileChanges").toInt();
+        Profile updated = p;
+        updated.duration = 600.0;
+        m_registry.registerProfile(QStringLiteral("test.curve"), updated);
+        QTRY_COMPARE(motion->property("duration").toInt(), 600);
+        QVERIFY(root->property("profileChanges").toInt() > changesBefore);
+    }
+
+    /// The component must sit at the root of the module, beside its qmldir.
+    /// A QML file in a subdirectory gets that directory as its implicit
+    /// import, which has no qmldir, so the C++ type PhosphorMotionResolver
+    /// of the same module is not a type there. A program that loads the
+    /// module from `qrc:/qt/qml` then fails with "PhosphorMotionResolver is
+    /// not a type".
+    void testComponentIsAtModuleRoot()
+    {
+        const QString moduleDir = QStringLiteral(":/qt/qml/org/phosphor/animation/");
+        QVERIFY(QFile::exists(moduleDir + QStringLiteral("PhosphorMotionAnimation.qml")));
+        QFile qmldir(moduleDir + QStringLiteral("qmldir"));
+        QVERIFY(qmldir.open(QIODevice::ReadOnly));
+        const QByteArray text = qmldir.readAll();
+        QVERIFY2(text.contains("\nPhosphorMotionAnimation 1.0 PhosphorMotionAnimation.qml\n"), text.constData());
+    }
+
+    /// A registry rebind while the animation runs must not change the
+    /// animation in flight: Qt Quick copies the duration and the easing
+    /// when the animation starts. The new profile applies to the next
+    /// start.
+    void testRebindDuringFlightKeepsRunningAnimation()
+    {
+        Profile slow;
+        slow.duration = 2000.0;
+        m_registry.registerProfile(QStringLiteral("test.inflight"), slow);
+
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(R"QML(
+import QtQuick
+import org.phosphor.animation
+Item {
+    id: root
+    property real testX: 0
+    readonly property QtObject motion: anim
+    Behavior on testX {
+        PhosphorMotionAnimation { id: anim; profile: "test.inflight" }
+    }
+}
+)QML",
+                          QUrl());
+        if (component.isError()) {
+            QFAIL(qPrintable(QStringLiteral("QML compile failed: ") + component.errorString()));
+        }
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY(root);
+        auto* motion = root->property("motion").value<QObject*>();
+        QVERIFY(motion);
+        QCOMPARE(motion->property("duration").toInt(), 2000);
+
+        root->setProperty("testX", 100.0);
+        QTest::qWait(50);
+
+        // Rebind to a 20 ms profile with another curve while the 2 s
+        // animation runs.
+        Profile fast;
+        fast.duration = 20.0;
+        fast.curve = std::make_shared<Easing>(Easing::fromString(QStringLiteral("0.9,0.0,1.0,0.1")));
+        m_registry.registerProfile(QStringLiteral("test.inflight"), fast);
+        QTRY_COMPARE(motion->property("duration").toInt(), 20);
+        QCOMPARE(motion->property("easing").value<QEasingCurve>(), PhosphorMotionResolver::easingFor(fast));
+
+        // If the rebind had reached the running animation, it would end
+        // within 20 ms. It must still run on its 2 s duration.
+        QTest::qWait(250);
+        const qreal mid = root->property("testX").toReal();
+        QVERIFY2(mid > 0.0 && mid < 100.0,
+                 qPrintable(QStringLiteral("in-flight animation changed by the rebind: testX=%1").arg(mid)));
+
+        // The next start plays the new 20 ms profile.
+        root->setProperty("testX", 0.0);
+        QTRY_COMPARE_WITH_TIMEOUT(root->property("testX").toReal(), 0.0, 500);
     }
 };
 

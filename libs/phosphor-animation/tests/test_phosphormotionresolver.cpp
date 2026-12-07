@@ -6,7 +6,7 @@
 #include <PhosphorAnimation/Profile.h>
 #include <PhosphorAnimation/Spring.h>
 #include <PhosphorAnimation/PhosphorCurve.h>
-#include <PhosphorAnimation/PhosphorMotionAnimation.h>
+#include <PhosphorAnimation/PhosphorMotionResolver.h>
 #include <PhosphorAnimation/PhosphorProfile.h>
 #include <PhosphorAnimation/PhosphorProfileRegistry.h>
 
@@ -19,12 +19,12 @@
 
 using namespace PhosphorAnimation;
 
-class TestPhosphorMotionAnimation : public QObject
+class TestPhosphorMotionResolver : public QObject
 {
     Q_OBJECT
 
 private:
-    /// Per-test registry. PhosphorMotionAnimation reads through
+    /// Per-test registry. PhosphorMotionResolver reads through
     /// `PhosphorProfileRegistry::defaultRegistry()` — we publish this
     /// instance in init() and clear in cleanup() so the global handle
     /// is symmetric across tests. Phase A3 of the architecture refactor
@@ -51,7 +51,7 @@ private Q_SLOTS:
     /// Profile::DefaultDuration rounded to int ms (150).
     void testDefaults()
     {
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
         QCOMPARE(a.duration(), qRound(Profile::DefaultDuration));
         QVERIFY(!a.resolvedProfile().duration.has_value()); // No explicit duration set
     }
@@ -60,11 +60,11 @@ private Q_SLOTS:
     /// no registry indirection.
     void testProfileValueSnapshot()
     {
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
         PhosphorProfile p;
         p.setDuration(300.0);
 
-        QSignalSpy spy(&a, &PhosphorMotionAnimation::profileChanged);
+        QSignalSpy spy(&a, &PhosphorMotionResolver::profileChanged);
         a.setProfile(QVariant::fromValue(p));
         QCOMPARE(spy.count(), 1);
         QCOMPARE(a.duration(), 300);
@@ -77,7 +77,7 @@ private Q_SLOTS:
         registered.duration = 400.0;
         m_registry.registerProfile(QStringLiteral("x"), registered);
 
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
         a.setProfile(QStringLiteral("x"));
         QCOMPARE(a.duration(), 400);
     }
@@ -86,14 +86,13 @@ private Q_SLOTS:
     /// live-rebinds when the path is later registered.
     ///
     /// The registry signal uses `Qt::QueuedConnection` so the re-resolve
-    /// runs on the receiver's event loop (guards the GUI-thread-only
-    /// `QQuickPropertyAnimation::setEasing` call from an off-thread
-    /// registerProfile). Tests must spin the event loop after mutating
+    /// runs on the receiver's event loop, so QML reads the new duration
+    /// and easing on its own thread after an off-thread registerProfile. Tests must spin the event loop after mutating
     /// the registry to observe the effect — `QTRY_COMPARE` pumps events
     /// and polls until the condition holds or the timeout expires.
     void testProfilePathLiveRebinds()
     {
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
         a.setProfile(QStringLiteral("later"));
         QCOMPARE(a.duration(), qRound(Profile::DefaultDuration));
 
@@ -107,7 +106,7 @@ private Q_SLOTS:
 
     void testDurationOverrideWinsOverProfile()
     {
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
         Profile registered;
         registered.duration = 400.0;
         m_registry.registerProfile(QStringLiteral("p"), registered);
@@ -120,7 +119,7 @@ private Q_SLOTS:
 
     void testDurationOverrideZeroMeansNoAnimation()
     {
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
         Profile registered;
         registered.duration = 400.0;
         m_registry.registerProfile(QStringLiteral("p"), registered);
@@ -139,7 +138,7 @@ private Q_SLOTS:
 
     void testDurationOverrideNegativeTreatedAsUnset()
     {
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
         Profile registered;
         registered.duration = 400.0;
         m_registry.registerProfile(QStringLiteral("p"), registered);
@@ -151,7 +150,7 @@ private Q_SLOTS:
 
     void testDurationOverrideDefaultsToUnset()
     {
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
         Profile registered;
         registered.duration = 400.0;
         m_registry.registerProfile(QStringLiteral("p"), registered);
@@ -165,8 +164,8 @@ private Q_SLOTS:
 
     void testDurationOverrideEmitsSignal()
     {
-        PhosphorMotionAnimation a;
-        QSignalSpy spy(&a, &PhosphorMotionAnimation::durationOverrideChanged);
+        PhosphorMotionResolver a;
+        QSignalSpy spy(&a, &PhosphorMotionResolver::durationOverrideChanged);
         a.setDurationOverride(250);
         QCOMPARE(spy.count(), 1);
         a.setDurationOverride(250); // same value — no signal
@@ -181,7 +180,7 @@ private Q_SLOTS:
         // fires profileChanged, or QML author swaps path at runtime).
         // The override is a caller-property, not a profile-property —
         // it must persist across rebinds.
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
         a.setDurationOverride(250);
 
         Profile p1;
@@ -203,7 +202,7 @@ private Q_SLOTS:
     /// event loop.
     void testProfileReloadRebinds()
     {
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
         a.setProfile(QStringLiteral("bulk"));
 
         QHash<QString, Profile> all;
@@ -224,7 +223,7 @@ private Q_SLOTS:
         initial.duration = 100.0;
         m_registry.registerProfile(QStringLiteral("old"), initial);
 
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
         a.setProfile(QStringLiteral("old"));
         QCOMPARE(a.duration(), 100);
 
@@ -244,7 +243,7 @@ private Q_SLOTS:
     /// crashing.
     void testGarbageProfileFallsBackToDefault()
     {
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
         a.setProfile(QVariant::fromValue(42)); // int — unrecognised
         QCOMPARE(a.duration(), qRound(Profile::DefaultDuration));
     }
@@ -255,7 +254,7 @@ private Q_SLOTS:
     // and call valueForProgress() in this test binary. Qt 6.10 on
     // aarch64 / GCC 15 has a heap-corruption bug in the standalone
     // QEasingCurve BezierSpline evaluator (QTBUG-132321). The
-    // production path (QQuickPropertyAnimation::setEasing inside a
+    // production path (the easing of a PropertyAnimation inside a
     // QML scene) is unaffected because the Qt Quick animation job
     // evaluates the spline through its own QAnimationJobUtils code
     // path. We test the sampling geometry and boundary conditions
@@ -264,8 +263,8 @@ private Q_SLOTS:
 
     /// The default fallback curve (OutCubic) must be monotonically
     /// increasing and satisfy f(0)=0, f(1)=1. The BezierSpline
-    /// approximation in `applyResolvedEasing` samples at 1/3 and 2/3
-    /// within each of `PhosphorMotionAnimation::kBezierSplineSegments`
+    /// approximation in `easingFor` samples at 1/3 and 2/3
+    /// within each of `PhosphorMotionResolver::kBezierSplineSegments`
     /// segments — verify those sample points are monotonic and
     /// within [0,1].
     void testBezierSplineSamplingGeometry()
@@ -276,12 +275,12 @@ private Q_SLOTS:
         QCOMPARE(curve->evaluate(0.0), 0.0);
         QCOMPARE(curve->evaluate(1.0), 1.0);
 
-        // Replicate applyResolvedEasing()'s sampling to verify
+        // Replicate easingFor()'s sampling to verify
         // the control-point geometry is valid for a monotonic curve.
         // Uses the same public constant the production code uses so
         // a future retune of the segment count exercises this test
         // without a manual touch.
-        constexpr int kSegments = PhosphorMotionAnimation::kBezierSplineSegments;
+        constexpr int kSegments = PhosphorMotionResolver::kBezierSplineSegments;
         qreal prevY = 0.0;
 
         for (int i = 0; i < kSegments; ++i) {
@@ -327,7 +326,7 @@ private Q_SLOTS:
     /// A regression here would re-open the heap-corruption window — any
     /// change that raises `kBezierSplineSegments` to 11 or more must
     /// also adjust Qt, not just this cap. The production `static_assert`
-    /// in phosphormotionanimation.cpp is the belt; this test is the
+    /// in phosphormotionresolver.cpp is the belt; this test is the
     /// suspenders, covering the runtime install path the assert can't.
     void testParametricCurveStaysUnderQtSegmentBoundary()
     {
@@ -339,7 +338,7 @@ private Q_SLOTS:
         p.duration = 250.0;
         m_registry.registerProfile(QStringLiteral("test.spring"), p);
 
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
         a.setProfile(QStringLiteral("test.spring"));
 
         // The installed QEasingCurve's cubic-spline serialisation
@@ -348,7 +347,7 @@ private Q_SLOTS:
         // Qt's 11-segment heap-corruption boundary.
         const QVector<QPointF> spline = a.easing().toCubicSpline();
         const int segmentCount = static_cast<int>(spline.size() / 3);
-        QCOMPARE(segmentCount, PhosphorMotionAnimation::kBezierSplineSegments);
+        QCOMPARE(segmentCount, PhosphorMotionResolver::kBezierSplineSegments);
         QVERIFY2(segmentCount < 11,
                  qPrintable(QStringLiteral("installed easing has %1 segments — at or above Qt 6.11's "
                                            "setEasing heap-corruption boundary (11)")
@@ -368,8 +367,8 @@ private Q_SLOTS:
     void testBezierSplineCappedAtSafeSegmentCount()
     {
         // Compile-time constant must be under the Qt boundary. Paired with the
-        // `static_assert(kSegments < 11, ...)` in phosphormotionanimation.cpp.
-        static_assert(PhosphorMotionAnimation::kBezierSplineSegments < 11,
+        // `static_assert(kSegments < 11, ...)` in phosphormotionresolver.cpp.
+        static_assert(PhosphorMotionResolver::kBezierSplineSegments < 11,
                       "kBezierSplineSegments exceeds Qt's setEasing heap-corruption boundary");
 
         // ElasticOut takes the parametric sampling branch — NOT the
@@ -380,12 +379,12 @@ private Q_SLOTS:
         p.duration = 300.0;
         m_registry.registerProfile(QStringLiteral("test.elastic"), p);
 
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
         a.setProfile(QStringLiteral("test.elastic"));
 
         const QVector<QPointF> spline = a.easing().toCubicSpline();
         const int segmentCount = static_cast<int>(spline.size() / 3);
-        QCOMPARE(segmentCount, PhosphorMotionAnimation::kBezierSplineSegments);
+        QCOMPARE(segmentCount, PhosphorMotionResolver::kBezierSplineSegments);
         QVERIFY2(segmentCount < 11,
                  qPrintable(QStringLiteral("installed easing has %1 segments — at or above Qt 6.11's "
                                            "setEasing heap-corruption boundary (11)")
@@ -396,9 +395,9 @@ private Q_SLOTS:
     /// curve (OutCubic). Verify the resolved profile reflects this.
     void testDefaultResolvedProfileHasNoCurve()
     {
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
         // The resolved profile is default-constructed — no explicit
-        // curve, so applyResolvedEasing() uses defaultFallbackCurve().
+        // curve, so easingFor() uses defaultFallbackCurve().
         QVERIFY(!a.resolvedProfile().curve);
     }
 
@@ -406,7 +405,7 @@ private Q_SLOTS:
     /// duration and the resolved profile accordingly.
     void testProfileCurveUpdatesResolvedProfile()
     {
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
 
         PhosphorProfile p;
         p.setDuration(500.0);
@@ -439,7 +438,7 @@ private Q_SLOTS:
         initial.duration = 100.0;
         m_registry.registerProfile(QStringLiteral("live"), initial);
 
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
         a.setProfile(QStringLiteral("live"));
         QCOMPARE(a.duration(), 100);
 
@@ -450,7 +449,7 @@ private Q_SLOTS:
         // re-resolves and installs the new profile — without this
         // emit, the spy stays at zero and QML observers never see the
         // update.
-        QSignalSpy spy(&a, &PhosphorMotionAnimation::profileChanged);
+        QSignalSpy spy(&a, &PhosphorMotionResolver::profileChanged);
         QCOMPARE(spy.count(), 0);
 
         // Re-register with different params — registry emits
@@ -471,10 +470,10 @@ private Q_SLOTS:
         initial.duration = 100.0;
         m_registry.registerProfile(QStringLiteral("bulk"), initial);
 
-        PhosphorMotionAnimation a;
+        PhosphorMotionResolver a;
         a.setProfile(QStringLiteral("bulk"));
 
-        QSignalSpy spy(&a, &PhosphorMotionAnimation::profileChanged);
+        QSignalSpy spy(&a, &PhosphorMotionResolver::profileChanged);
         QCOMPARE(spy.count(), 0);
 
         // reloadAll fires profilesReloaded — the bulk-signal path
@@ -490,14 +489,137 @@ private Q_SLOTS:
         QVERIFY2(spy.count() >= 1, "profileChanged must fire on reloadAll / profilesReloaded-triggered rebinds");
     }
 
+    // ─── Curve resolution and change signals ───
+
+    /// A cubic-bezier profile curve becomes one BezierSpline segment with
+    /// the same two control points, ending at (1, 1).
+    void testCubicBezierCurveResolvesToOneExactSegment()
+    {
+        const std::optional<Easing> bezier = Easing::tryParse(QStringLiteral("0.2,0.9,0.3,1.4"));
+        QVERIFY(bezier.has_value());
+        QCOMPARE(bezier->type, Easing::Type::CubicBezier);
+        Profile p;
+        p.curve = std::make_shared<Easing>(*bezier);
+        p.duration = 320.0;
+        m_registry.registerProfile(QStringLiteral("test.bezier"), p);
+
+        PhosphorMotionResolver a;
+        a.setProfile(QStringLiteral("test.bezier"));
+
+        QCOMPARE(a.duration(), 320);
+        QCOMPARE(a.easing().type(), QEasingCurve::BezierSpline);
+        const QVector<QPointF> spline = a.easing().toCubicSpline();
+        QCOMPARE(spline.size(), 3);
+        QCOMPARE(spline.at(0), QPointF(0.2, 0.9));
+        QCOMPARE(spline.at(1), QPointF(0.3, 1.4));
+        QCOMPARE(spline.at(2), QPointF(1.0, 1.0));
+    }
+
+    /// With no profile, the easing is the library default OutCubic, not
+    /// the InOutQuad default of Qt Quick.
+    void testDefaultEasingIsLibraryDefaultCurve()
+    {
+        PhosphorMotionResolver a;
+        QCOMPARE(a.easing(), PhosphorMotionResolver::easingFor(Profile{}));
+        const auto fallback = defaultFallbackCurve();
+        const auto* easing = dynamic_cast<const Easing*>(fallback.get());
+        QVERIFY(easing);
+        const QVector<QPointF> spline = a.easing().toCubicSpline();
+        QCOMPARE(spline.size(), 3);
+        QCOMPARE(spline.at(0), QPointF(easing->x1, easing->y1));
+        QCOMPARE(spline.at(1), QPointF(easing->x2, easing->y2));
+    }
+
+    /// The override changes the duration and keeps the curve of the
+    /// profile. durationChanged fires only when the duration changes, and
+    /// easingChanged does not fire for an override.
+    void testDurationOverrideKeepsCurveAndSignalsOnChangeOnly()
+    {
+        Profile p;
+        p.curve = std::make_shared<Spring>(12.0, 0.6);
+        p.duration = 400.0;
+        m_registry.registerProfile(QStringLiteral("test.spring.override"), p);
+
+        PhosphorMotionResolver a;
+        a.setProfile(QStringLiteral("test.spring.override"));
+        const QEasingCurve springEasing = a.easing();
+
+        QSignalSpy durationSpy(&a, &PhosphorMotionResolver::durationChanged);
+        QSignalSpy easingSpy(&a, &PhosphorMotionResolver::easingChanged);
+
+        a.setDurationOverride(120);
+        QCOMPARE(a.duration(), 120);
+        QCOMPARE(a.easing(), springEasing);
+        QCOMPARE(durationSpy.count(), 1);
+        QCOMPARE(easingSpy.count(), 0);
+
+        // An override equal to the profile's duration changes nothing visible.
+        a.setDurationOverride(400);
+        a.setDurationOverride(-1);
+        QCOMPARE(a.duration(), 400);
+        QCOMPARE(durationSpy.count(), 2);
+        QCOMPARE(easingSpy.count(), 0);
+    }
+
+    /// A registry edit at an ancestor path reaches a resolver bound to a
+    /// leaf, and an edit at a sibling whose name only shares a prefix does
+    /// not.
+    void testAncestorEditRebindsAndPrefixSiblingDoesNot()
+    {
+        PhosphorMotionResolver a;
+        a.setProfile(QStringLiteral("popup.picker.show"));
+        QCOMPARE(a.duration(), qRound(Profile::DefaultDuration));
+
+        Profile sibling;
+        sibling.duration = 900.0;
+        m_registry.registerProfile(QStringLiteral("pop"), sibling);
+        QCoreApplication::processEvents();
+        QCOMPARE(a.duration(), qRound(Profile::DefaultDuration));
+
+        Profile parent;
+        parent.duration = 275.0;
+        m_registry.registerProfile(QStringLiteral("popup"), parent);
+        QTRY_COMPARE(a.duration(), 275);
+    }
+
+    /// A rebind changes the easing of the next start: the resolver emits
+    /// easingChanged and durationChanged when the registry changes the curve
+    /// and the duration of the bound path.
+    void testLiveRebindChangesCurveAndDuration()
+    {
+        Profile initial;
+        initial.duration = 100.0;
+        m_registry.registerProfile(QStringLiteral("live.curve"), initial);
+
+        PhosphorMotionResolver a;
+        a.setProfile(QStringLiteral("live.curve"));
+        const QEasingCurve before = a.easing();
+        QSignalSpy easingSpy(&a, &PhosphorMotionResolver::easingChanged);
+        QSignalSpy durationSpy(&a, &PhosphorMotionResolver::durationChanged);
+
+        Profile updated;
+        updated.duration = 250.0;
+        updated.curve = std::make_shared<Spring>(14.0, 0.5);
+        m_registry.registerProfile(QStringLiteral("live.curve"), updated);
+
+        QTRY_COMPARE(a.duration(), 250);
+        QVERIFY(a.easing() != before);
+        QCOMPARE(a.easing().toCubicSpline().size(), 3 * PhosphorMotionResolver::kBezierSplineSegments);
+        QCOMPARE(easingSpy.count(), 1);
+        QCOMPARE(durationSpy.count(), 1);
+    }
+
     // ─── Meta ───
 
     void testMetaObjectProperties()
     {
-        const QMetaObject* mo = &PhosphorMotionAnimation::staticMetaObject;
+        const QMetaObject* mo = &PhosphorMotionResolver::staticMetaObject;
         QVERIFY(mo->indexOfProperty("profile") >= 0);
+        QVERIFY(mo->indexOfProperty("durationOverride") >= 0);
+        QVERIFY(mo->indexOfProperty("duration") >= 0);
+        QVERIFY(mo->indexOfProperty("easing") >= 0);
     }
 };
 
-QTEST_MAIN(TestPhosphorMotionAnimation)
-#include "test_phosphormotionanimation.moc"
+QTEST_MAIN(TestPhosphorMotionResolver)
+#include "test_phosphormotionresolver.moc"

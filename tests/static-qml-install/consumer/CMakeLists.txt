@@ -10,7 +10,7 @@ project(PhosphorStaticQmlConsumer LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
-# PhosphorAnimation links Qt's QuickPrivate, which warns about it.
+# The static PhosphorSurfaceQuickQml links Qt's GuiPrivate, which warns about it.
 set(QT_NO_PRIVATE_MODULE_WARNING ON)
 
 find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Qml Quick)
