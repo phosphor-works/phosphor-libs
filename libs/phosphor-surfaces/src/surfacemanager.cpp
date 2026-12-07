@@ -13,17 +13,24 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QEventLoop>
+#include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QLoggingCategory>
 #include <QPointer>
 #include <QQmlEngine>
 #include <QQuickGraphicsConfiguration>
+#include <QQuickGraphicsDevice>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QScreen>
 #include <QSGRendererInterface>
 #include <QStandardPaths>
+#include <QSaveFile>
 #include <QTimer>
+
+#include <rhi/qrhi.h>
+#include <rhi/qrhi_platform.h>
 
 #if QT_CONFIG(vulkan)
 #include <QVulkanInstance>
@@ -32,6 +39,25 @@
 namespace PhosphorSurfaces {
 
 Q_LOGGING_CATEGORY(lcSurfaces, "phosphor.surfaces")
+
+namespace {
+// A child of a window that renders through the shared QRhi, holding a
+// reference to it. QObject deletes children after the body of
+// ~QQuickWindow, where the render loop releases the window's graphics
+// resources, so the QRhi outlives that cleanup.
+class SharedRhiReference : public QObject
+{
+public:
+    SharedRhiReference(std::shared_ptr<QRhi> rhi, QObject* window)
+        : QObject(window)
+        , m_rhi(std::move(rhi))
+    {
+    }
+
+private:
+    std::shared_ptr<QRhi> m_rhi;
+};
+} // namespace
 
 class SurfaceManager::Impl
 {
@@ -49,6 +75,15 @@ public:
 
     bool pipelineCacheDirCreated = false;
     bool creatingKeepAlive = false;
+
+    // The one QRhi of shareGraphicsDevice. Every window that renders through
+    // it holds a reference too (SharedRhiReference), because a window can
+    // outlive this manager: a surface parented elsewhere, or one parented to
+    // the manager, which QObject deletes only after ~SurfaceManager has run.
+    // Qt's render loop still uses the QRhi in ~QQuickWindow, so the last
+    // reference goes with the last window.
+    std::shared_ptr<QRhi> sharedRhi;
+    bool sharedRhiAttempted = false;
 
     void configureEngine()
     {
@@ -81,6 +116,93 @@ public:
 #endif
         return nullptr;
     }
+
+    void ensurePipelineCacheDir()
+    {
+        if (pipelineCacheDirCreated) {
+            return;
+        }
+        const QFileInfo fi(config.pipelineCachePath);
+        QDir().mkpath(fi.path());
+        pipelineCacheDirCreated = true;
+    }
+
+    // Create the shared QRhi on the first call. Returns nullptr when sharing
+    // is off or not possible, and then each window keeps a QRhi of its own.
+    QRhi* ensureSharedRhi()
+    {
+        if (!config.shareGraphicsDevice || sharedRhiAttempted) {
+            return sharedRhi.get();
+        }
+        sharedRhiAttempted = true;
+
+        // Every window renders on the thread of its render loop. Only the basic
+        // loop renders all of them on one thread, the GUI thread, which is what
+        // one QRhi needs.
+        if (qgetenv("QSG_RENDER_LOOP") != QByteArrayLiteral("basic")) {
+            qCWarning(lcSurfaces) << "shareGraphicsDevice needs QSG_RENDER_LOOP=basic; each window gets its own "
+                                     "graphics device";
+            return nullptr;
+        }
+
+        const bool wantPipelineCache = !config.pipelineCachePath.isEmpty();
+        const QRhi::Flags flags = wantPipelineCache ? QRhi::EnablePipelineCacheDataSave : QRhi::Flags();
+        QRhi* rhi = nullptr;
+        switch (QQuickWindow::graphicsApi()) {
+#if QT_CONFIG(vulkan)
+        case QSGRendererInterface::Vulkan: {
+            QVulkanInstance* vi = resolveVulkanInstance();
+            if (!vi) {
+                qCWarning(lcSurfaces) << "shareGraphicsDevice: no Vulkan instance; each window gets its own device";
+                return nullptr;
+            }
+            QRhiVulkanInitParams params;
+            params.inst = vi;
+            params.deviceExtensions = config.vulkanDeviceExtensions;
+            rhi = QRhi::create(QRhi::Vulkan, &params, flags);
+            break;
+        }
+#endif
+        case QSGRendererInterface::Null: {
+            QRhiNullInitParams params;
+            rhi = QRhi::create(QRhi::Null, &params, flags);
+            break;
+        }
+        default:
+            qCWarning(lcSurfaces) << "shareGraphicsDevice supports the Vulkan and Null graphics APIs, not"
+                                  << QQuickWindow::graphicsApi() << "; each window gets its own device";
+            return nullptr;
+        }
+
+        if (!rhi) {
+            qCWarning(lcSurfaces) << "shareGraphicsDevice: creating the shared QRhi failed; each window gets its own "
+                                     "device";
+            return nullptr;
+        }
+        if (wantPipelineCache) {
+            QFile cache(config.pipelineCachePath);
+            if (cache.open(QIODevice::ReadOnly)) {
+                rhi->setPipelineCacheData(cache.readAll());
+            }
+            ensurePipelineCacheDir();
+        }
+        // The deleter runs when the last reference goes, which can be after
+        // this manager is gone, so it takes what it needs by value.
+        sharedRhi = std::shared_ptr<QRhi>(rhi, [cachePath = config.pipelineCachePath](QRhi* dying) {
+            if (!cachePath.isEmpty()) {
+                const QByteArray data = dying->pipelineCacheData();
+                QSaveFile cache(cachePath);
+                if (!data.isEmpty() && cache.open(QIODevice::WriteOnly)) {
+                    cache.write(data);
+                    cache.commit();
+                }
+            }
+            delete dying;
+        });
+        qCInfo(lcSurfaces) << "Windows share one graphics device:" << sharedRhi->backendName()
+                           << sharedRhi->driverInfo().deviceName;
+        return sharedRhi.get();
+    }
 };
 
 SurfaceManager::SurfaceManager(SurfaceManagerConfig config, QObject* parent)
@@ -106,6 +228,8 @@ SurfaceManager::~SurfaceManager()
 
     drainDeferredDeletes();
     m_impl->engine.reset();
+    // Windows that still render through the shared QRhi keep it alive.
+    m_impl->sharedRhi.reset();
 }
 
 void SurfaceManager::drainDeferredDeletes()
@@ -169,6 +293,11 @@ quint64 SurfaceManager::nextScopeGeneration()
     return ++m_impl->scopeGeneration;
 }
 
+QRhi* SurfaceManager::sharedRhi() const
+{
+    return m_impl->sharedRhi.get();
+}
+
 bool SurfaceManager::keepAliveActive() const
 {
     return m_impl->keepAliveWindow && m_impl->keepAliveSurface;
@@ -181,16 +310,31 @@ void SurfaceManager::configureWindow(PhosphorLayer::Surface* surface)
         return;
     }
 
+#if QT_CONFIG(vulkan)
+    // Before the shared QRhi: a Vulkan QRhi needs the instance.
+    if (auto* vi = m_impl->resolveVulkanInstance()) {
+        w->setVulkanInstance(vi);
+    }
+#endif
+
+    if (QRhi* rhi = m_impl->ensureSharedRhi()) {
+        // The shared QRhi already has the device extensions and the pipeline
+        // cache. Qt seeds only a QRhi that it creates itself from the
+        // automatic cache, so turn that off for an adopted one.
+        QQuickGraphicsConfiguration gfxCfg = w->graphicsConfiguration();
+        gfxCfg.setAutomaticPipelineCache(false);
+        w->setGraphicsConfiguration(gfxCfg);
+        w->setGraphicsDevice(QQuickGraphicsDevice::fromRhi(rhi));
+        new SharedRhiReference(m_impl->sharedRhi, w);
+        return;
+    }
+
     const bool wantPipelineCache = !m_impl->config.pipelineCachePath.isEmpty();
     const bool wantDeviceExtensions = !m_impl->config.vulkanDeviceExtensions.isEmpty();
     if (wantPipelineCache || wantDeviceExtensions) {
         QQuickGraphicsConfiguration gfxCfg = w->graphicsConfiguration();
         if (wantPipelineCache) {
-            if (!m_impl->pipelineCacheDirCreated) {
-                const QFileInfo fi(m_impl->config.pipelineCachePath);
-                QDir().mkpath(fi.path());
-                m_impl->pipelineCacheDirCreated = true;
-            }
+            m_impl->ensurePipelineCacheDir();
             gfxCfg.setPipelineCacheSaveFile(m_impl->config.pipelineCachePath);
         }
         if (wantDeviceExtensions) {
@@ -201,13 +345,6 @@ void SurfaceManager::configureWindow(PhosphorLayer::Surface* surface)
         }
         w->setGraphicsConfiguration(gfxCfg);
     }
-
-#if QT_CONFIG(vulkan)
-    auto* vi = m_impl->resolveVulkanInstance();
-    if (vi) {
-        w->setVulkanInstance(vi);
-    }
-#endif
 }
 
 void SurfaceManager::createKeepAlive()

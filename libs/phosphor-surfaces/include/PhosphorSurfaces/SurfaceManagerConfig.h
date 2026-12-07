@@ -46,6 +46,26 @@ struct PHOSPHORSURFACES_EXPORT SurfaceManagerConfig
     // one is harmless. Empty by default; callers that import external buffers
     // (e.g. dma-buf window thumbnails) populate it with the import extensions.
     QByteArrayList vulkanDeviceExtensions;
+
+    // Render every window of this manager through one graphics device (one
+    // QRhi). By default Qt Quick gives each window a QRhi of its own, and each
+    // QRhi allocates its own device memory pools. A device with almost nothing
+    // in it still holds several pool blocks, so every window adds a fixed
+    // amount of GPU memory, whatever its size. With this set, the manager
+    // creates one QRhi when it configures its first window, and every window
+    // that it configures renders through it. The QRhi lives until the manager
+    // is destroyed, after the windows that use it.
+    //
+    // One QRhi must stay on one thread, so this needs the basic render loop,
+    // which renders every window on the GUI thread. The application sets
+    // QSG_RENDER_LOOP=basic before it constructs QGuiApplication. With any
+    // other render loop the manager logs a warning and does not share.
+    // Sharing works with the Vulkan and the Null graphics APIs. With another
+    // API the manager logs a warning, and each window gets its own device.
+    //
+    // pipelineCachePath then seeds and saves the pipeline cache of the shared
+    // QRhi, in place of the per-window cache of each window.
+    bool shareGraphicsDevice = false;
 };
 
 } // namespace PhosphorSurfaces

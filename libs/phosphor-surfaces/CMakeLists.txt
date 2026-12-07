@@ -119,6 +119,14 @@ target_link_libraries(PhosphorSurfaces
         PhosphorShellPatterns::PhosphorShellPatterns
 )
 
+# Qt6::GuiPrivate is PRIVATE: surfacemanager.cpp creates the shared QRhi of
+# shareGraphicsDevice through the semi-public rhi/qrhi.h and rhi/qrhi_platform.h. No public header of
+# this library names a QRhi type beyond a forward declaration.
+if(NOT TARGET Qt6::GuiPrivate)
+    find_package(Qt6GuiPrivate CONFIG REQUIRED)
+endif()
+target_link_libraries(PhosphorSurfaces PRIVATE Qt6::GuiPrivate)
+
 set_target_properties(PhosphorSurfaces PROPERTIES
     VERSION ${PHOSPHORSURFACES_VERSION}
     SOVERSION 0
