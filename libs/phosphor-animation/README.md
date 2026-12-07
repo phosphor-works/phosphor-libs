@@ -54,6 +54,16 @@ User-edited curves and profiles reload live from the user data directory through
 | `PhosphorAnimation::StaggerTimer`             | Schedules animation starts across a group of windows |
 | `PhosphorAnimationLayer::SurfaceAnimator`     | `ISurfaceAnimator` implementation that connects both runtimes to [`phosphor-layer`](../phosphor-layer/README.md) |
 
+### QML module
+
+The `org.phosphor.animation` module uses only the public Qt Quick API.
+
+| Type | Purpose |
+|------|---------|
+| `PhosphorMotionAnimation` (QML)               | A `PropertyAnimation` that plays a profile: `Behavior on x { PhosphorMotionAnimation { profile: "overlay.fade" } }`. `durationOverride` replaces the duration of the profile when it is 0 or more |
+| `PhosphorAnimation::PhosphorMotionResolver`   | Resolves the profile (a registry path or a `PhosphorProfile` value) into the `duration` and `easing` that `PhosphorMotionAnimation` binds. A registry edit applies at the next start of the animation, not to an animation that runs |
+| `PhosphorAnimation::PhosphorProfile`, `PhosphorCurve`, `PhosphorEasing`, `PhosphorSpring` | QML value types for profiles and curves |
+
 ### Shader-transition runtime
 
 | Type | Purpose |
@@ -132,7 +142,7 @@ QVariantMap params  = sp.parameters.value_or(QVariantMap{});
 
 ## Dependencies
 
-- `QtCore`, `QtGui`, `QtQuick`, `QtQuickPrivate`, `QtQml`
+- `QtCore`, `QtGui`, `QtQuick`, `QtQml`
 - [`phosphor-registry`](../phosphor-registry/README.md): `Registry<T>` storage and `MetadataPackLoader<T>`, which back `AnimationShaderRegistry` and `CurveRegistry`
 - [`phosphor-fsloader`](../phosphor-fsloader/README.md): directory loaders for curves, profiles and shader packs
 - [`phosphor-shaders`](../phosphor-shaders/README.md): header-only use of `CustomParamsKey.h`

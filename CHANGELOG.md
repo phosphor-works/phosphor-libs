@@ -115,6 +115,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Removed
 
+- phosphor-animation (0.2.0, breaking): the C++ class `PhosphorMotionAnimation` and its header
+  `PhosphorMotionAnimation.h`. `PhosphorMotionAnimation` is now a QML component of `org.phosphor.animation`: a
+  `PropertyAnimation` whose `duration` and `easing` bind to the new `PhosphorMotionResolver`
+  (`PhosphorMotionResolver.h`). QML code that sets `profile` and `durationOverride` does not change. A registry
+  edit applies at the next start of the animation, as before. PhosphorAnimation no longer links `Qt6::QuickPrivate`,
+  and no library includes a private Qt Quick header, so a Qt minor update does not break the build.
 - phosphor-rules (0.3.0, breaking): the placement match fields `Mode`, `Zone`, `IsSnapped`, `IsTiled`,
   `IsFloating`, `TiledWindowCount` and `ActiveLayout`, their `WindowQuery` members, and `ModeToken` and
   `kModeTokens`. phosphor-engine-rules registers them with the same wire strings. The built-in fields after them have

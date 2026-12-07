@@ -148,12 +148,12 @@ if(QT_KNOWN_POLICY_QTP0004)
     qt_policy(SET QTP0004 NEW)
 endif()
 
-# The private Qt modules the libraries use (QRhi, QShaderBaker, the QML
-# animation module's QuickPrivate, the Wayland QPA plugin). Looked up here,
-# once, so each IMPORTED target is visible to every library and consumer.
+# The private Qt modules the libraries use (QRhi, QShaderBaker, the Wayland
+# QPA plugin). Looked up here, once, so each IMPORTED target is visible to
+# every library and consumer.
 # Some distros (Fedora) create these targets inside the public module's
 # Config file instead of shipping standalone ones, hence the TARGET checks.
-foreach(_phosphor_private GuiPrivate ShaderToolsPrivate QuickPrivate WaylandClientPrivate)
+foreach(_phosphor_private GuiPrivate ShaderToolsPrivate WaylandClientPrivate)
     if(NOT TARGET Qt6::${_phosphor_private})
         find_package(Qt6${_phosphor_private} CONFIG REQUIRED)
     endif()

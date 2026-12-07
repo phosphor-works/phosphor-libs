@@ -172,7 +172,7 @@ constexpr float MaxShaderTimeDeltaSeconds = 0.1f;
 ///  - `AnimatedValue` (`AnimatedValue.h`, `AnimatedValue_geometric.h`) — the
 ///    geometry animator, at the lerp and at the swept-bounds sampler,
 ///  - the shader's `iTime`, which an app's compositor effect bounds,
-///  - `PhosphorMotionAnimation` (`src/phosphormotionanimation.cpp`) — the
+///  - `PhosphorMotionResolver` (`src/phosphormotionresolver.cpp`) — the
 ///    QML-facing bezier sampler, which bounds the same progress before it
 ///    reaches a QML property.
 ///

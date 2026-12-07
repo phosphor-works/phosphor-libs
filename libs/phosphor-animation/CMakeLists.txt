@@ -14,8 +14,8 @@
 #   * IMotionClock abstraction + AnimatedValue<T> template with
 #     MotionSpec<T> runtime bundle and RetargetPolicy.
 #   * SnapPolicy gate for animation-start threshold filtering.
-#   * QML module (org.phosphor.animation): PhosphorMotionAnimation,
-#     PhosphorCurve, PhosphorEasing, PhosphorSpring, PhosphorProfile,
+#   * QML module (org.phosphor.animation): PhosphorMotionAnimation (a
+#     PropertyAnimation bound to PhosphorMotionResolver), PhosphorCurve, PhosphorEasing, PhosphorSpring, PhosphorProfile,
 #     QtQuickClockManager.
 #   * Shader-backed animation pipeline: AnimationShaderContract,
 #     AnimationShaderEffect, AnimationShaderRegistry, ShaderProfile,
@@ -25,7 +25,7 @@
 
 cmake_minimum_required(VERSION 3.16)
 
-set(PHOSPHORANIMATION_VERSION "0.1.0")
+set(PHOSPHORANIMATION_VERSION "0.2.0")
 
 # The Qt floor this library requires AND advertises in its generated
 # PhosphorAnimationConfig.cmake. Taken from the top-level QT_MIN_VERSION when built in-tree
@@ -56,13 +56,6 @@ include(GenerateExportHeader)
 # Pin to 6.10 to match sibling phosphor-* libraries.
 find_package(Qt6 ${PHOSPHORANIMATION_QT_MIN} REQUIRED COMPONENTS Core Gui Quick Qml)
 
-# PhosphorMotionAnimation inherits QQuickPropertyAnimation which lives
-# in a private Qt Quick header (<QtQuick/private/qquickanimation_p.h>).
-# It is the only Qt Quick private use: the SurfaceAnimator makes its
-# ShaderEffectSource and HoverHandler from QML (surfaceanimator_quick.cpp).
-if(NOT TARGET Qt6::QuickPrivate)
-    find_package(Qt6QuickPrivate CONFIG REQUIRED)
-endif()
 # contract_pins.cpp includes <rhi/qrhi.h> through ShaderNodeRhi.h.
 if(NOT TARGET Qt6::GuiPrivate)
     find_package(Qt6GuiPrivate CONFIG REQUIRED)
@@ -159,11 +152,11 @@ set(phosphoranimation_public_HDRS
 
 # QML wrapper headers — installed alongside the public headers but
 # NOT compiled into the main PhosphorAnimation target, because their
-# implementations (phosphorcurve.cpp, phosphormotionanimation.cpp,
+# implementations (phosphorcurve.cpp, phosphormotionresolver.cpp,
 # qtquickclockmanager.cpp) only live in PhosphorAnimationQml. Listing
 # them in the main target's source set caused AUTOMOC to generate
 # moc references against absent implementations, producing the
-# "undefined reference to ~PhosphorMotionAnimation()" link errors
+# "undefined reference to ~PhosphorMotionResolver()" link errors
 # after the QML SRCS were extracted to the QML target.
 set(phosphoranimation_qml_HDRS
     include/PhosphorAnimation/PhosphorEasing.h
@@ -171,7 +164,7 @@ set(phosphoranimation_qml_HDRS
     include/PhosphorAnimation/PhosphorCurve.h
     include/PhosphorAnimation/PhosphorProfile.h
     include/PhosphorAnimation/QtQuickClockManager.h
-    include/PhosphorAnimation/PhosphorMotionAnimation.h
+    include/PhosphorAnimation/PhosphorMotionResolver.h
 )
 
 # ===============================================================================
@@ -218,14 +211,24 @@ set(_phosphor_animation_qml_sources
     src/phosphoranimation_qml_plugin.cpp
     src/phosphorcurve.cpp
     src/qtquickclockmanager.cpp
-    src/phosphormotionanimation.cpp
+    src/phosphormotionresolver.cpp
     include/PhosphorAnimation/PhosphorEasing.h
     include/PhosphorAnimation/PhosphorSpring.h
     include/PhosphorAnimation/PhosphorCurve.h
     include/PhosphorAnimation/PhosphorProfile.h
     include/PhosphorAnimation/QtQuickClockManager.h
-    include/PhosphorAnimation/PhosphorMotionAnimation.h
+    include/PhosphorAnimation/PhosphorMotionResolver.h
 )
+
+# PhosphorMotionAnimation: a PropertyAnimation bound to PhosphorMotionResolver.
+# The alias puts it at the root of the module, beside the qmldir. A QML file in
+# a subdirectory gets that directory as its implicit import, and there the C++
+# type PhosphorMotionResolver of this module is not a type.
+set(_phosphor_animation_qml_files
+    qml/PhosphorMotionAnimation.qml
+)
+set_source_files_properties(qml/PhosphorMotionAnimation.qml
+    PROPERTIES QT_RESOURCE_ALIAS PhosphorMotionAnimation.qml)
 
 # ===============================================================================
 # PhosphorAnimation Library
@@ -290,9 +293,6 @@ target_compile_definitions(PhosphorAnimation PRIVATE
 
 target_compile_features(PhosphorAnimation PUBLIC cxx_std_20)
 
-# Qt6::QuickPrivate is PUBLIC because PhosphorMotionAnimation.h, an installed
-# header, includes <QtQuick/private/qquickanimation_p.h>: QML's Behavior takes
-# only a QQuickAbstractAnimation subclass, and Qt has no public one to derive.
 # Qt6::GuiPrivate is PRIVATE: contract_pins.cpp includes ShaderNodeRhi.h, which
 # includes <rhi/qrhi.h>, and Qt ships the rhi/ headers only as private headers.
 target_link_libraries(PhosphorAnimation
@@ -300,7 +300,6 @@ target_link_libraries(PhosphorAnimation
         Qt6::Core
         Qt6::Gui
         Qt6::Quick
-        Qt6::QuickPrivate
         Qt6::Qml
         PhosphorRegistry::PhosphorRegistry
         PhosphorFsLoader::PhosphorFsLoader
@@ -341,6 +340,7 @@ qt_add_qml_module(PhosphorAnimationQml
     VERSION 1.0
     STATIC
     SOURCES ${_phosphor_animation_qml_sources}
+    QML_FILES ${_phosphor_animation_qml_files}
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml/org/phosphor/animation
 )
 
@@ -393,6 +393,7 @@ if(PHOSPHOR_ANIMATION_QML_INSTALL)
         VERSION 1.0
         SHARED
         SOURCES ${_phosphor_animation_qml_sources}
+        QML_FILES ${_phosphor_animation_qml_files}
         OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml_install/org/phosphor/animation
     )
 

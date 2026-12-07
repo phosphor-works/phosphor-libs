@@ -113,7 +113,7 @@ paq_add_test(paq_test_phosphorcurve test_phosphorcurve.cpp)
 paq_add_test(paq_test_phosphorprofile test_phosphorprofile.cpp)
 paq_add_test(paq_test_qtquickclockmanager test_qtquickclockmanager.cpp)
 paq_add_test(paq_test_phosphorprofileregistry test_phosphorprofileregistry.cpp)
-paq_add_test(paq_test_phosphormotionanimation test_phosphormotionanimation.cpp)
+paq_add_test(paq_test_phosphormotionresolver test_phosphormotionresolver.cpp)
 paq_add_test(paq_test_motionanimation_behavior test_motionanimation_behavior.cpp)
 target_link_libraries(paq_test_motionanimation_behavior
     PRIVATE PhosphorAnimation::PhosphorAnimationQml PhosphorAnimationQmlplugin Qt6::Qml)
