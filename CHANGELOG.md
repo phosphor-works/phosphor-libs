@@ -12,6 +12,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- `phosphor_check_test_isolation()` in `cmake/PhosphorTestIsolation.cmake`. Call it last in the root CMakeLists.txt.
+  It stops the configure when a test of the project has no XDG sandbox, no HOME of its own or, where the test is a
+  target, no private-bus launcher. `EXCLUDE` names the tests that are not Qt programs.
 - phosphor-surfaces: `SurfaceManagerConfig::shareGraphicsDevice`. With the basic render loop, every window of the manager
   renders through one QRhi that the manager creates, in place of a QRhi and its device memory pools for each window.
   `SurfaceManager::sharedRhi()` returns it. Each window keeps a reference, so the QRhi outlives the manager while a
@@ -71,6 +74,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Changed
 
+- `phosphor_apply_test_isolation()` sets `HOME` to a folder for each test in the build tree, `test-home/<test>`.
+  `QStandardPaths::setTestModeEnabled(true)` ignores `XDG_*_HOME` and writes to `$HOME/.qttest`, so before, every test
+  in test mode wrote into the user's real `~/.qttest`.
 - phosphor-animation: the SurfaceAnimator makes the ShaderEffectSource that captures a shader anchor, and the
   HoverHandler that gives `iMouse`, from QML in the engine of the anchor. They are no longer made through the private
   Qt Quick classes. A shader leg on an anchor that no QML engine owns runs without capture and hover, and logs a
