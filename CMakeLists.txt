@@ -264,6 +264,8 @@ add_subdirectory(libs/phosphor-control) # reusable Qt6/QML/Kirigami settings-app
 # against an install of this build.
 if(PHOSPHOR_LIBS_TESTS)
     add_subdirectory(tests/static-qml-install)
+    # The isolation of discovered GoogleTest tests, on a project of its own.
+    add_subdirectory(tests/test-isolation)
 endif()
 
 # The example programs in examples/: source for authors of apps and servers,
