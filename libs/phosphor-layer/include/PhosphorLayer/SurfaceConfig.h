@@ -152,9 +152,11 @@ struct PHOSPHORLAYER_EXPORT SurfaceConfig
     /// show.
     ///
     /// With Vulkan, Qt 6.12 does not free the command buffers of a destroyed
-    /// swapchain: they stay in the command pools of the graphics device for as
-    /// long as it lives. Each hide then leaks them, so this suits a surface
-    /// that hides rarely, not one that shows and hides all the time.
+    /// swapchain (QTBUG-153065): they stay in the command pools of the
+    /// graphics device for as long as it lives. Each hide then leaks them, so
+    /// this suits a surface that hides rarely, not one that shows and hides
+    /// all the time. A consumer that shows often can use it again once its
+    /// minimum Qt version has the fix.
     ///
     /// keepMappedOnHide never unmaps, so it ignores this field.
     ///

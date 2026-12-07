@@ -146,7 +146,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
   with no free image could block. The first update request after an expose now waits one frame for an update that
   presents.
 - phosphor-layer: the documentation of `releaseSwapchainOnHide` says that Qt 6.12 leaks the command buffers of each
-  destroyed Vulkan swapchain, so the option suits a surface that hides rarely.
+  destroyed Vulkan swapchain ([QTBUG-153065](https://qt-project.atlassian.net/browse/QTBUG-153065)), so the option
+  suits a surface that hides rarely until the minimum Qt version has the fix.
 - phosphor-layer: with `releaseSwapchainOnHide`, `Surface::hide()` now destroys the platform window from the event loop,
   not at once. A hide that ran inside a callback of that platform window, for example from `frameSwapped` during an
   expose with the basic render loop, destroyed the window under its own call stack, and the process crashed. A
