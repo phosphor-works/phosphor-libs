@@ -12,6 +12,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Added
 
+- phosphor-layer: `SurfaceConfig::releaseSwapchainOnHide`. When it is set, `Surface::hide()` destroys the platform
+  window after the unmap, and the scene graph then releases the swapchain with its GPU memory. Qt keeps the swapchain
+  of a hidden window. The QQuickWindow and its QML scene stay, and the next `show()` makes a new platform window and
+  swapchain.
 - phosphor-rules: registered match fields. `FieldRegistry` (`FieldRegistry.h`) takes a `FieldDefinition` from a
   consumer: the id (at or above `FirstRegisteredField`), the wire string, the value kind, the source (window or
   context), the operators, a default value and editor hints. A leaf on a registered field loads, evaluates and is

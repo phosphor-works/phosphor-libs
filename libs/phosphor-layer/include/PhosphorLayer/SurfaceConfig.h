@@ -138,6 +138,24 @@ struct PHOSPHORLAYER_EXPORT SurfaceConfig
     /// window immediately and a future show() pays the reattach cost.
     bool keepMappedOnHide = false;
 
+    /// When true, Surface::hide() also destroys the platform window of the
+    /// QQuickWindow after the unmap (QWindow::destroy()). The scene graph
+    /// then releases the swapchain, which frees its color buffers and its
+    /// depth-stencil buffer. The QQuickWindow, its QML scene and its
+    /// graphics device stay. The next show() makes a new platform window and
+    /// a new swapchain.
+    ///
+    /// Qt keeps the wl_surface and the swapchain of a hidden window. A
+    /// screen-sized surface that is hidden most of the time thus holds
+    /// several screen-sized buffers of GPU memory while it shows nothing.
+    /// Set this for such a surface. The cost is a new swapchain on each
+    /// show.
+    ///
+    /// keepMappedOnHide never unmaps, so it ignores this field.
+    ///
+    /// Default `false` keeps the platform window across hide and show.
+    bool releaseSwapchainOnHide = false;
+
     /// Initial size committed to the wl_surface during warm-up. Determines
     /// the size of the first Vulkan swapchain Qt allocates.
     ///
