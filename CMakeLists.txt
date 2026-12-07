@@ -287,6 +287,14 @@ if(PHOSPHOR_LIBS_TOP_LEVEL)
         phosphor_share_test_pch()
     endif()
 
+    # Every test of this tree runs with the test isolation. Last, so that it
+    # sees every test. The static QML install check is not a Qt program: it is
+    # a CMake script that builds a consumer.
+    if(PHOSPHOR_LIBS_TESTS)
+        include("${PHOSPHOR_LIBS_CMAKE_DIR}/PhosphorTestIsolation.cmake")
+        phosphor_check_test_isolation(EXCLUDE phosphor_libs_static_qml_install)
+    endif()
+
     feature_summary(WHAT REQUIRED_PACKAGES_FOUND REQUIRED_PACKAGES_NOT_FOUND
                          OPTIONAL_PACKAGES_FOUND OPTIONAL_PACKAGES_NOT_FOUND
                     FATAL_ON_MISSING_REQUIRED_PACKAGES)

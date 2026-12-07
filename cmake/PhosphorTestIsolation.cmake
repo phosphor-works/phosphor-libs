@@ -1,8 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Phosphor Works Team
 # SPDX-License-Identifier: LGPL-2.1-or-later
 #
-# One place to apply the two isolations that nearly every test needs. A test
-# tree whose tests share one command target applies the XDG half by hand.
+# One place to apply the isolations that nearly every test needs. A test tree
+# whose tests share one command target applies the XDG and HOME half by hand.
+# phosphor_check_test_isolation() at the end of a root CMakeLists.txt stops the
+# configure when a test of the tree runs without them.
 #
 # LGPL-2.1-or-later: every consumer is an
 # `LGPL` library's own test tree, and CLAUDE.md's test-license split exists so a
@@ -22,7 +24,12 @@
 #   * XDG: without a sandbox, anything that resolves a config or data path
 #     writes into the developer's real ~/.config and ~/.local/share.
 #
-# Both are cheap and neither has a downside for a test that needs neither, so
+#   * HOME: QStandardPaths::setTestModeEnabled(true) ignores XDG_*_HOME and
+#     writes to $HOME/.qttest. Without a HOME of its own, every test that uses
+#     the test mode shares the developer's real ~/.qttest, and two such tests
+#     that run at the same time can delete each other's files.
+#
+# They are cheap and none has a downside for a test that needs none, so
 # they are applied unconditionally rather than per-target. `dbus-run-session`
 # and CMake >= 3.29 (for TEST_LAUNCHER) are optional: without them tests run on
 # whatever bus the environment provides, which is the pre-isolation status quo.
@@ -110,6 +117,14 @@ function(phosphor_apply_test_isolation _target)
         "XDG_STATE_HOME=${_xdg}/state"
         "XDG_CACHE_HOME=${_xdg}/cache")
 
+    # A HOME for each test, in the build tree, for the test mode of
+    # QStandardPaths (see the top of this file). Keyed on the test name, not the
+    # target, so two tests of one target do not share it. CREATED at configure
+    # time, because QDir::homePath() does not create it.
+    set(_home "${CMAKE_BINARY_DIR}/test-home/${_test_name}")
+    file(MAKE_DIRECTORY "${_home}")
+    set_property(TEST ${_test_name} APPEND PROPERTY ENVIRONMENT "HOME=${_home}")
+
     # A hung test wedging the whole ctest run is this module's founding
     # premise, so give every isolated test a default timeout. Any TIMEOUT
     # already set before this call wins — INCLUDING an explicit 0, which
@@ -165,4 +180,62 @@ function(phosphor_apply_directory_test_isolation)
             phosphor_append_test_environment(${_pdti_test} "QT_QPA_PLATFORM=offscreen")
         endif()
     endforeach()
+endfunction()
+
+# Stop the configure when a test of this project runs without the isolation.
+#
+#   phosphor_check_test_isolation([EXCLUDE <test>...])
+#
+# Every test needs the XDG sandbox and a HOME of its own in its ENVIRONMENT. A
+# test whose name is a target also needs the private-bus launcher, when
+# dbus-run-session and CMake >= 3.29 are present. EXCLUDE names the tests that
+# are not Qt programs, such as a Python script or a check that a tool of
+# another project runs. ECM's appstreamtest, which only validates a metadata
+# file, is always excluded. The function walks every directory of the project, but
+# not the trees of the dependencies under .cache/, so a tests folder that
+# forgets the isolation, or a SET of ENVIRONMENT that replaces it, fails here.
+# Call it last in the root CMakeLists.txt, after every test is registered.
+function(phosphor_check_test_isolation)
+    cmake_parse_arguments(_pcti "" "" "EXCLUDE" ${ARGN})
+    list(APPEND _pcti_EXCLUDE appstreamtest)
+    set(_pcti_dirs "${PROJECT_SOURCE_DIR}")
+    set(_pcti_bad "")
+    while(_pcti_dirs)
+        list(POP_FRONT _pcti_dirs _pcti_dir)
+        get_property(_pcti_subdirs DIRECTORY "${_pcti_dir}" PROPERTY SUBDIRECTORIES)
+        foreach(_pcti_sub IN LISTS _pcti_subdirs)
+            string(FIND "${_pcti_sub}" "${PROJECT_SOURCE_DIR}/.cache/" _pcti_in_cache)
+            cmake_path(IS_PREFIX PROJECT_SOURCE_DIR "${_pcti_sub}" _pcti_ours)
+            if(_pcti_ours AND _pcti_in_cache EQUAL -1)
+                list(APPEND _pcti_dirs "${_pcti_sub}")
+            endif()
+        endforeach()
+        get_property(_pcti_tests DIRECTORY "${_pcti_dir}" PROPERTY TESTS)
+        foreach(_pcti_test IN LISTS _pcti_tests)
+            if(_pcti_test IN_LIST _pcti_EXCLUDE)
+                continue()
+            endif()
+            get_property(_pcti_env TEST ${_pcti_test} DIRECTORY "${_pcti_dir}" PROPERTY ENVIRONMENT)
+            if(NOT _pcti_env MATCHES "XDG_CONFIG_HOME=")
+                list(APPEND _pcti_bad "${_pcti_test} (no XDG sandbox)")
+                continue()
+            endif()
+            if(NOT _pcti_env MATCHES "(^|;)HOME=")
+                list(APPEND _pcti_bad "${_pcti_test} (no HOME of its own)")
+                continue()
+            endif()
+            if(_phosphor_dbus_run_session AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.29
+               AND TARGET ${_pcti_test})
+                get_target_property(_pcti_launcher ${_pcti_test} TEST_LAUNCHER)
+                if(NOT _pcti_launcher)
+                    list(APPEND _pcti_bad "${_pcti_test} (no TEST_LAUNCHER)")
+                endif()
+            endif()
+        endforeach()
+    endwhile()
+    if(_pcti_bad)
+        list(JOIN _pcti_bad "\n  " _pcti_list)
+        message(FATAL_ERROR "These tests run without the test isolation. Apply phosphor_apply_test_isolation() "
+                            "or phosphor_apply_directory_test_isolation() to each one:\n  ${_pcti_list}")
+    endif()
 endfunction()
