@@ -10,6 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
 ### Added
 
 - `phosphor_check_test_isolation()` in `cmake/PhosphorTestIsolation.cmake`. Call it last in the root CMakeLists.txt.
@@ -257,6 +259,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 The first release. It has 32 libraries: `phosphor-animation`, `phosphor-audio`, `phosphor-channel`, `phosphor-compositor`, `phosphor-config`, `phosphor-control`, `phosphor-dbus`, `phosphor-fsloader`, `phosphor-geometry`, `phosphor-identity`, `phosphor-ipc`, `phosphor-layer`, `phosphor-layout-api`, `phosphor-mcp-ipc`, `phosphor-mcp`, `phosphor-overlay`, `phosphor-paths`, `phosphor-pointer`, `phosphor-protocol`, `phosphor-registry`, `phosphor-rendering`, `phosphor-rules`, `phosphor-screens`, `phosphor-scripting`, `phosphor-service-idle`, `phosphor-shaders`, `phosphor-shell-patterns`, `phosphor-shortcuts`, `phosphor-surface-quick`, `phosphor-surface`, `phosphor-surfaces`, `phosphor-wayland`. The tag `v0.1.0` is commit `5f7ce79f`, which PlasmaZones, Lambent and Afterglow pin.
 
-[Unreleased]: https://github.com/phosphor-works/phosphor-libs/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/phosphor-works/phosphor-libs/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/phosphor-works/phosphor-libs/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/phosphor-works/phosphor-libs/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/phosphor-works/phosphor-libs/releases/tag/v0.1.0
